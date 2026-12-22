@@ -8,7 +8,7 @@ import { listUsers } from "@/lib/admin.functions";
 import { PageHeader } from "@/components/projects";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { inr, inrCompact, projectsQuery, totals, verticalsQuery, type Project, type Vertical } from "@/lib/data";
+import { inCrores, inr, projectsQuery, totals, verticalsQuery, type Project, type Vertical } from "@/lib/data";
 
 export const Route = createFileRoute("/app/admin/verticals")({
   head: () => ({ meta: [{ title: "Verticals · Program Monitoring Center" }] }),
@@ -55,7 +55,7 @@ function Verticals() {
               <th className="px-4 py-2.5 font-semibold">Vertical</th>
               <th className="px-4 py-2.5 font-semibold">Vertical head</th>
               <th className="px-4 py-2.5 text-right font-semibold">Projects</th>
-              <th className="px-4 py-2.5 text-right font-semibold">Total cost</th>
+              <th className="px-4 py-2.5 text-right font-semibold">Total cost (₹ Crores)</th>
               <th className="w-28 px-4 py-2.5"><span className="sr-only">Actions</span></th>
             </tr>
           </thead>
@@ -108,7 +108,7 @@ function Row({ v, projects, heads, loadingHeads, onChange }: { v: Vertical; proj
         {loadingHeads ? "…" : heads.length ? heads.join(", ") : <Link to="/app/admin/users" className="text-xs text-brand hover:underline">No head assigned</Link>}
       </td>
       <td className="px-4 py-3 text-right tabular-nums">{t.count}</td>
-      <td className="px-4 py-3 text-right tabular-nums" title={inr(t.cost)}>{inrCompact(t.cost)}</td>
+      <td className="px-4 py-3 text-right tabular-nums" title={inr(t.cost)}>{inCrores(t.cost)}</td>
       <td className="px-4 py-3">
         <div className="flex justify-end gap-1">
           {!editing && <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => setEditing(true)} aria-label={`Rename ${v.name}`} title="Rename"><Pencil className="h-4 w-4" /></Button>}

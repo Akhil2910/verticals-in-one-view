@@ -3,8 +3,9 @@ import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { ArrowRight, Maximize, Minimize } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { getLive, type Live } from "@/lib/live.functions";
-import { PARTNERS, type Partner } from "@/lib/partners";
+import { AGREEMENT_PHOTOS, EVENT_PHOTOS, type Picture } from "@/lib/live-photos";
+import { getLive, type Live, type LivePicture } from "@/lib/live.functions";
+import { CLIENTS, CLIENTS_PICTURE, PARTNERS, type Partner } from "@/lib/partners";
 import { verticalStyle } from "@/lib/vertical-style";
 
 // The public showcase: high-level figures only, refreshed on its own while it is on a screen.
@@ -31,6 +32,8 @@ const wrap = "mx-auto w-full max-w-[1500px] px-5 sm:px-10";
 
 function LivePage() {
   const { data, dataUpdatedAt, isError } = useSuspenseQuery(liveQuery);
+  const logos = (list: LivePicture[]): Partner[] => list.map((p) => ({ name: p.title, logo: `/api/records/${p.id}` }));
+  const partners = [...PARTNERS, ...logos(data.partners)];
   const active = data.verticals.filter((v) => v.projects > 0);
   const figures: { value: number; label: string; search?: { status: string } }[] = [
     { value: data.projects, label: "Projects & programmes" },
@@ -38,7 +41,7 @@ function LivePage() {
     { value: data.ongoing, label: "Under way now", search: { status: "Ongoing" } },
     { value: data.participants, label: "People trained" },
     { value: data.clients, label: "Client organisations" },
-    { value: PARTNERS.length, label: "Partners" },
+    { value: partners.length, label: "Partners" },
   ];
 
   return (
@@ -74,24 +77,24 @@ function LivePage() {
           </Section>
         )}
 
-        {data.years.length > 1 && (
-          <Section title="Year by year" text="By the financial year in which the work began (April to March).">
-            <div className="grid gap-4 lg:grid-cols-2">
-              <YearChart title="Projects started" rows={data.years.map((y) => [y.fy, y.projects])} color="var(--ongoing)" />
-              <YearChart title="People trained" rows={data.years.map((y) => [y.fy, y.participants])} color="var(--spent)" />
-            </div>
-          </Section>
-        )}
+        <Section title="MoUs and agreements" text="Signing ceremonies and exchanges.">
+          <Gallery pictures={[...uploaded(data.mous), ...AGREEMENT_PHOTOS]} />
+        </Section>
 
-        {data.mous.length > 0 && (
-          <Section title="MoUs signed" text="Agreements signed by NIUM.">
-            <Gallery mous={data.mous} />
-          </Section>
-        )}
+        <Section title="In pictures" text="Workshops, trainings, meetings and visits.">
+          <Gallery pictures={[...uploaded(data.photos), ...EVENT_PHOTOS]} flowing />
+        </Section>
 
         <Section title="Our partners" text="Institutions we work with.">
           <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-            {PARTNERS.map((p) => <PartnerCard key={p.name} p={p} />)}
+            {partners.map((p) => <PartnerCard key={p.logo} p={p} />)}
+          </ul>
+        </Section>
+
+        <Section title="Our clients" text="Organisations we have worked for.">
+          <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5">
+            {CLIENTS.map((c) => <ClientCard key={c.name} c={c} />)}
+            {logos(data.clientLogos).map((p) => <PartnerCard key={p.logo} p={p} />)}
           </ul>
         </Section>
       </main>
@@ -163,40 +166,25 @@ function VerticalCard({ v, all }: { v: Live["verticals"][number]; all: Live["ver
   );
 }
 
-/** One measure per chart, every column labelled, so it reads from across a room. */
-function YearChart({ title, rows, color }: { title: string; rows: [string, number][]; color: string }) {
-  const max = Math.max(...rows.map(([, v]) => v), 1);
-  return (
-    <figure className="rounded-xl border bg-card p-6 shadow-sm">
-      <figcaption className="font-serif text-lg font-semibold">{title}</figcaption>
-      <ul className="mt-6 flex h-56 items-end gap-3 border-b sm:gap-6">
-        {rows.map(([fy, v]) => (
-          <li key={fy} className="flex h-full flex-1 flex-col items-center justify-end" aria-label={`${fy}: ${n(v)}`}>
-            <span className="mb-1.5 text-sm font-semibold tabular-nums">{n(v)}</span>
-            <span className="w-full max-w-16 rounded-t" style={{ height: v ? `max(3px, ${(v / max) * 85}%)` : 0, background: color }} />
-          </li>
-        ))}
-      </ul>
-      <div className="mt-2 flex gap-3 text-xs text-muted-foreground sm:gap-6" aria-hidden>
-        {rows.map(([fy]) => <span key={fy} className="flex-1 text-center tabular-nums">{fy}</span>)}
-      </div>
-    </figure>
-  );
-}
+const uploaded = (list: LivePicture[]): Picture[] => list.map((p) => ({ src: `/api/records/${p.id}`, title: p.title, date: p.date }));
 
-function Gallery({ mous }: { mous: Live["mous"] }) {
-  const [open, setOpen] = useState<Live["mous"][number] | null>(null);
-  const date = (d: string | null) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }) : null);
+/** `flowing` keeps each picture's own shape, for sets that mix wide photos with tall sheets. */
+function Gallery({ pictures, flowing }: { pictures: Picture[]; flowing?: boolean }) {
+  const [open, setOpen] = useState<Picture | null>(null);
+  const [failed, setFailed] = useState<string[]>([]);
+  const date = (d?: string | null) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }) : null);
   return (
     <>
-      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {mous.map((m) => (
-          <li key={m.id}>
-            <button type="button" onClick={() => setOpen(m)} className="group block w-full overflow-hidden rounded-xl border bg-card text-left shadow-sm transition hover:shadow-md">
-              <span className="block aspect-[3/2] overflow-hidden bg-muted"><img src={`/api/records/${m.id}`} alt={m.title} loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" /></span>
+      <ul className={flowing ? "columns-1 gap-4 sm:columns-2 lg:columns-3 xl:columns-4" : "grid gap-4 sm:grid-cols-2 lg:grid-cols-3"}>
+        {pictures.filter((p) => !failed.includes(p.src)).map((p) => (
+          <li key={p.src} className={flowing ? "mb-4 break-inside-avoid" : ""}>
+            <button type="button" onClick={() => setOpen(p)} className="group block h-full w-full overflow-hidden rounded-xl border bg-card text-left shadow-sm transition hover:shadow-md">
+              <span className={`block overflow-hidden bg-muted ${flowing ? "" : "aspect-[3/2]"}`}>
+                <img src={p.src} alt="" loading="lazy" onError={() => setFailed((f) => [...f, p.src])} className={`w-full transition duration-300 group-hover:scale-[1.03] ${flowing ? "min-h-24" : "h-full object-cover object-top"}`} />
+              </span>
               <span className="block p-4">
-                <span className="line-clamp-2 font-serif font-semibold">{m.title}</span>
-                {m.date && <span className="mt-0.5 block text-sm text-muted-foreground">{date(m.date)}</span>}
+                <span className="line-clamp-3 font-serif font-semibold">{p.title}</span>
+                {p.date && <span className="mt-0.5 block text-sm text-muted-foreground">{date(p.date)}</span>}
               </span>
             </button>
           </li>
@@ -207,13 +195,32 @@ function Gallery({ mous }: { mous: Live["mous"] }) {
           {open && (
             <>
               <DialogTitle className="pr-6 font-serif">{open.title}</DialogTitle>
-              <img src={`/api/records/${open.id}`} alt={open.title} className="max-h-[78vh] w-full rounded-md bg-muted object-contain" />
+              <img src={open.src} alt={open.title} className="max-h-[78vh] w-full rounded-md bg-muted object-contain" />
               {open.date && <p className="text-sm text-muted-foreground">{date(open.date)}</p>}
             </>
           )}
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+function ClientCard({ c }: { c: (typeof CLIENTS)[number] }) {
+  const [failed, setFailed] = useState(false);
+  const { x, y, bottom = 90 } = c;
+  // Just inside the cell's outline, so its border stays out of the picture.
+  const cell = [[-106, 0], [-54, -90], [54, -90], [106, 0], [106 - bottom * 0.578, bottom], [-106 + bottom * 0.578, bottom]];
+  const id = `cell-${x}-${y}`;
+  return (
+    <li className="flex flex-col items-center rounded-xl border bg-white p-4 text-center shadow-sm">
+      {!failed && (
+        <svg viewBox={`${x - 106} ${y - 90} 212 180`} className="h-32 w-full" aria-hidden>
+          <clipPath id={id}><polygon points={cell.map(([dx, dy]) => `${x + dx!},${y + dy!}`).join(" ")} /></clipPath>
+          <image href={CLIENTS_PICTURE.src} width={CLIENTS_PICTURE.width} height={CLIENTS_PICTURE.height} clipPath={`url(#${id})`} onError={() => setFailed(true)} />
+        </svg>
+      )}
+      <span className="my-auto pt-3 text-sm font-medium">{c.name}</span>
+    </li>
   );
 }
 

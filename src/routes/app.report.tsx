@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Printer } from "lucide-react";
 import { ProjectDetail, STATUSES, StatusBadge } from "@/components/projects";
 import { Button } from "@/components/ui/button";
-import { inrCompact, pct, progressNotApplicable, projectsQuery, totals, verticalsQuery, yetToReceive, type Project } from "@/lib/data";
+import { inCrores, inrCompact, pct, progressNotApplicable, projectsQuery, totals, verticalsQuery, yetToReceive, type Project } from "@/lib/data";
 
 export const Route = createFileRoute("/app/report")({
   head: () => ({ meta: [{ title: "Report · Program Monitoring Center" }] }),
@@ -96,9 +96,9 @@ function Report() {
                   <th className={`${th} text-right`}>Ongoing</th>
                   <th className={`${th} text-right`}>Completed</th>
                   <th className={`${th} text-right`}>On hold</th>
-                  <th className={`${th} text-right`}>Total cost</th>
-                  <th className={`${th} text-right`}>Received</th>
-                  <th className={`${th} text-right`}>Yet to receive</th>
+                  <th className={`${th} text-right`}>Total cost<Unit /></th>
+                  <th className={`${th} text-right`}>Received<Unit /></th>
+                  <th className={`${th} text-right`}>Yet to receive<Unit /></th>
                 </tr>
               </thead>
               <tbody>
@@ -111,9 +111,9 @@ function Report() {
                       <td className={`${td} text-right`}>{vt.ongoing}</td>
                       <td className={`${td} text-right`}>{vt.completed}</td>
                       <td className={`${td} text-right`}>{vt.onHold}</td>
-                      <td className={`${td} whitespace-nowrap text-right`}>{inrCompact(vt.cost)}</td>
-                      <td className={`${td} whitespace-nowrap text-right`}>{inrCompact(vt.received)}</td>
-                      <td className={`${td} whitespace-nowrap text-right`}>{inrCompact(vt.pending)}</td>
+                      <td className={`${td} whitespace-nowrap text-right`}>{inCrores(vt.cost)}</td>
+                      <td className={`${td} whitespace-nowrap text-right`}>{inCrores(vt.received)}</td>
+                      <td className={`${td} whitespace-nowrap text-right`}>{inCrores(vt.pending)}</td>
                     </tr>
                   );
                 })}
@@ -125,9 +125,9 @@ function Report() {
                   <td className="px-1 py-1.5 text-right">{t.ongoing}</td>
                   <td className="px-1 py-1.5 text-right">{t.completed}</td>
                   <td className="px-1 py-1.5 text-right">{t.onHold}</td>
-                  <td className="whitespace-nowrap px-1 py-1.5 text-right">{inrCompact(t.cost)}</td>
-                  <td className="whitespace-nowrap px-1 py-1.5 text-right">{inrCompact(t.received)}</td>
-                  <td className="whitespace-nowrap px-1 py-1.5 text-right">{inrCompact(t.pending)}</td>
+                  <td className="whitespace-nowrap px-1 py-1.5 text-right">{inCrores(t.cost)}</td>
+                  <td className="whitespace-nowrap px-1 py-1.5 text-right">{inCrores(t.received)}</td>
+                  <td className="whitespace-nowrap px-1 py-1.5 text-right">{inCrores(t.pending)}</td>
                 </tr>
               </tfoot>
             </table></div>
@@ -147,8 +147,8 @@ function Report() {
                   {!vert && <th className={th}>Vertical</th>}
                   <th className={th}>Status</th>
                   <th className={`${th} text-right`}>Progress</th>
-                  <th className={`${th} text-right`}>Total cost</th>
-                  <th className={`${th} text-right`}>Yet to receive</th>
+                  <th className={`${th} text-right`}>Total cost<Unit /></th>
+                  <th className={`${th} text-right`}>Yet to receive<Unit /></th>
                 </tr>
               </thead>
               <tbody>
@@ -163,8 +163,8 @@ function Report() {
                     {!vert && <td className={td}>{vName(p.vertical_id)}</td>}
                     <td className={td}><StatusBadge s={p.status} /></td>
                     <td className={`${td} text-right`}>{progressLabel(p, vName(p.vertical_id))}</td>
-                    <td className={`${td} whitespace-nowrap text-right`}>{inrCompact(Number(p.total_cost))}</td>
-                    <td className={`${td} whitespace-nowrap text-right`}>{inrCompact(yetToReceive(p))}</td>
+                    <td className={`${td} whitespace-nowrap text-right`}>{inCrores(Number(p.total_cost))}</td>
+                    <td className={`${td} whitespace-nowrap text-right`}>{inCrores(yetToReceive(p))}</td>
                   </tr>
                 ))}
               </tbody>
@@ -200,6 +200,9 @@ function Report() {
     </div>
   );
 }
+
+/** The unit for a whole column, so rows carry only the number. */
+const Unit = () => <span className="block whitespace-nowrap font-normal">(₹ Crores)</span>;
 
 const progressLabel = (p: Project, verticalName: string) => (progressNotApplicable(p, verticalName) ? "N/A" : `${Number(p.physical_progress)}%`);
 

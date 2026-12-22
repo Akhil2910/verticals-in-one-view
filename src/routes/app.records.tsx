@@ -10,8 +10,8 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { fmtDate } from "@/lib/data";
 import { DOCUMENT_TYPES, MAX_FILE_MB, PHOTO_TYPES } from "@/lib/files.functions";
-import { deleteRecord, listRecords, MAX_MOU_PHOTO_MB, uploadRecord } from "@/lib/records.functions";
-import type { LibraryRecord, RecordCategory } from "@/lib/types";
+import { deleteRecord, listRecords, MAX_LIVE_PHOTO_MB, uploadRecord } from "@/lib/records.functions";
+import { isPublicRecord, type LibraryRecord, type RecordCategory } from "@/lib/types";
 
 const recordsQuery = queryOptions({ queryKey: ["records"], queryFn: () => listRecords() });
 
@@ -19,6 +19,9 @@ const CATEGORIES: { key: RecordCategory; label: string; one: string; hint: strin
   { key: "audit", label: "Audits", one: "Audit", hint: "Audit reports, replies and compliance notes." },
   { key: "report", label: "Reports", one: "Report", hint: "Annual, quarterly and other institute reports." },
   { key: "mou_photo", label: "MoU photos", one: "MoU photo", hint: "Shown to everyone on the live presentation." },
+  { key: "event_photo", label: "Event photos", one: "Event photo", hint: "Workshops, trainings and visits. Shown to everyone on the live presentation." },
+  { key: "partner_logo", label: "Partner logos", one: "Partner logo", hint: "Added to “Our partners” on the live presentation." },
+  { key: "client_logo", label: "Client logos", one: "Client logo", hint: "Added to “Our clients” on the live presentation." },
   { key: "other", label: "Other documents", one: "Other", hint: "MoU agreements, circulars, orders and anything else." },
 ];
 
@@ -125,19 +128,29 @@ function Row({ r, canEdit, onDelete, compact }: { r: LibraryRecord; canEdit: boo
   );
 }
 
+const PLACEHOLDER: Partial<Record<RecordCategory, string>> = {
+  mou_photo: "e.g. MoU signing with UN-Habitat",
+  event_photo: "e.g. Training for Ward Officers, Batch 5",
+  partner_logo: "Partner's name, as it should appear",
+  client_logo: "Client's name, as it should appear",
+};
+
 function Upload({ onDone }: { onDone: () => void }) {
   const [category, setCategory] = useState<RecordCategory>("audit");
   const [title, setTitle] = useState("");
   const [busy, setBusy] = useState(false);
   const form = useRef<HTMLFormElement>(null);
-  const photo = category === "mou_photo";
+  const photo = isPublicRecord(category);
+  const logo = category === "partner_logo" || category === "client_logo";
+
+  const dateLabel = category === "mou_photo" ? "Date signed" : category === "event_photo" ? "Date of the event" : "Date of the document";
 
   async function upload(e: React.FormEvent) {
     e.preventDefault();
     const fd = new FormData(form.current!);
     const file = fd.get("file") as File;
-    const max = photo ? MAX_MOU_PHOTO_MB : MAX_FILE_MB;
-    if (file.size > max * 1024 * 1024) { toast.error(`${photo ? "MoU photos" : "Files"} can be at most ${max} MB.`); return; }
+    const max = photo ? MAX_LIVE_PHOTO_MB : MAX_FILE_MB;
+    if (file.size > max * 1024 * 1024) { toast.error(`${photo ? "Pictures for the live page" : "Files"} can be at most ${max} MB.`); return; }
     setBusy(true);
     try {
       await uploadRecord({ data: fd });
@@ -162,8 +175,8 @@ function Upload({ onDone }: { onDone: () => void }) {
         ))}
       </div>
       <div className="grid gap-3 md:grid-cols-[minmax(0,2fr)_10rem_minmax(0,2fr)_auto]">
-        <Input name="title" required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={photo ? "e.g. MoU signing with UN-Habitat" : "Name, e.g. Internal audit 2025-26"} aria-label="Name of the file" />
-        <Input name="record_date" type="date" aria-label={photo ? "Date signed" : "Date of the document"} title={photo ? "Date signed" : "Date of the document"} />
+        <Input name="title" required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={PLACEHOLDER[category] ?? "Name, e.g. Internal audit 2025-26"} aria-label={logo ? "Name of the organisation" : "Name of the file"} />
+        <Input name="record_date" type="date" disabled={logo} aria-label={dateLabel} title={dateLabel} />
         <Input
           key={photo ? "photo" : "file"}
           name="file"
@@ -180,7 +193,7 @@ function Upload({ onDone }: { onDone: () => void }) {
       </div>
       <p className="text-xs text-muted-foreground">
         {photo
-          ? `JPG, PNG, WebP or GIF, up to ${MAX_MOU_PHOTO_MB} MB. The photo, its name and date will be visible to everyone on the live presentation.`
+          ? `JPG, PNG, WebP or GIF, up to ${MAX_LIVE_PHOTO_MB} MB. ${logo ? "The logo and the organisation's name" : "The photo, its name and date"} will be visible to everyone on the live presentation.`
           : `PDF, Word, Excel, PowerPoint, CSV, text, ZIP or an image, up to ${MAX_FILE_MB} MB. Visible to admins and officials only.`}
       </p>
     </form>

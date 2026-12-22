@@ -1,14 +1,14 @@
-// Institute-wide files that belong to no project: audits, reports and MoU photos.
-// Admins add and remove them; officials can read them. MoU photos also appear on /live.
+// Institute-wide files that belong to no project: audits, reports and pictures for /live.
+// Admins add and remove them; officials can read them. The pictures are public.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { allowedType, DOCUMENT_TYPES, looksLikeImage, MAX_FILE_BYTES, MAX_FILE_MB, PHOTO_TYPES } from "./files.functions";
-import type { LibraryRecord } from "./types";
+import { isPublicRecord, type LibraryRecord } from "./types";
 
 const server = async () => ({ ...(await import("@/server/db.server")), ...(await import("@/server/auth.server")) });
 
-/** MoU photos load on a public page, so they are kept smaller than other uploads. */
-export const MAX_MOU_PHOTO_MB = 10;
+/** Pictures for the public page are kept smaller than other uploads. */
+export const MAX_LIVE_PHOTO_MB = 10;
 
 export const listRecords = createServerFn({ method: "GET" }).handler(async () => {
   const { db, requireUser } = await server();
@@ -24,7 +24,7 @@ export const uploadRecord = createServerFn({ method: "POST" })
     const file = d.get("file");
     const fields = z
       .object({
-        category: z.enum(["audit", "report", "mou_photo", "other"]),
+        category: z.enum(["audit", "report", "mou_photo", "event_photo", "partner_logo", "client_logo", "other"]),
         title: z.string().trim().min(1, "Give the file a name.").max(200),
         record_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
       })
@@ -35,10 +35,10 @@ export const uploadRecord = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { db, requireUser } = await server();
     const me = await requireUser(["admin"]);
-    const photo = data.category === "mou_photo";
+    const photo = isPublicRecord(data.category);
     const type = allowedType(data.file.type, data.file.name, photo ? PHOTO_TYPES : DOCUMENT_TYPES);
-    if (!type) throw new Error(photo ? "MoU photos must be JPG, PNG, WebP or GIF." : "That file type isn't allowed. Use PDF, Word, Excel, PowerPoint, CSV, text, ZIP or an image.");
-    if (photo && data.file.size > MAX_MOU_PHOTO_MB * 1024 * 1024) throw new Error(`MoU photos can be at most ${MAX_MOU_PHOTO_MB} MB.`);
+    if (!type) throw new Error(photo ? "Pictures for the live page must be JPG, PNG, WebP or GIF." : "That file type isn't allowed. Use PDF, Word, Excel, PowerPoint, CSV, text, ZIP or an image.");
+    if (photo && data.file.size > MAX_LIVE_PHOTO_MB * 1024 * 1024) throw new Error(`Pictures for the live page can be at most ${MAX_LIVE_PHOTO_MB} MB.`);
     if (data.file.size > MAX_FILE_BYTES) throw new Error(`Files can be at most ${MAX_FILE_MB} MB.`);
     const bytes = Buffer.from(await data.file.arrayBuffer());
     if (PHOTO_TYPES[type] && !looksLikeImage(bytes)) throw new Error("That file isn't a valid image.");

@@ -55,6 +55,17 @@ export const inrExact = (value: number | null | undefined) => {
   return Math.abs(n) < 1e3 ? inr(n) : crores(n, 7);
 };
 
+/**
+ * The bare number for tables whose column header (or section title) already says "₹ Crores".
+ * Same rounding as `inrCompact`; `exact` keeps every rupee. Nothing is left in rupees here,
+ * since the header's unit has to hold for every row.
+ */
+export const inCrores = (value: number | null | undefined, exact = false) => {
+  const n = Number(value ?? 0);
+  const size = Math.abs(n);
+  return (n / 1e7).toLocaleString("en-IN", { maximumFractionDigits: exact || size < 1e3 ? 7 : size >= 1e7 ? 2 : 4 });
+};
+
 /** Totals shared by the summary panel, vertical cards and reports. */
 export const totals = (ps: Project[]) =>
   ps.reduce(

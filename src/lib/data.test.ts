@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { inrCompact, inrExact, yetToReceive, progressNotApplicable } from "./data";
+import { inCrores, inrCompact, inrExact, yetToReceive, progressNotApplicable } from "./data";
 
 describe("amount yet to be received", () => {
   it("is sanctioned minus received", () => {
@@ -45,5 +45,12 @@ describe("money in crores", () => {
     expect(inrExact(19543217)).toBe("₹1.9543217 Crores");
     expect(inrExact(8425000)).toBe("₹0.8425 Crores");
     expect(inrExact(0)).toBe("₹0");
+  });
+});
+
+describe("amounts under a ₹ Crores header", () => {
+  it("are bare numbers, always in crores", () => {
+    expect([203345678, 8425000, 0, null, 450].map((n) => inCrores(n))).toEqual(["20.33", "0.8425", "0", "0", "0.000045"]);
+    expect(inCrores(19543217, true)).toBe("1.9543217");
   });
 });

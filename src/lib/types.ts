@@ -62,7 +62,9 @@ export type PartnerVendor = { name: string; scope: string | null; amount: number
 /** Time one role spent on the project, and what it cost (if known). */
 export type ManHours = { role: string; hours: number; amount: number | null };
 
-export type RecordCategory = "audit" | "report" | "mou_photo" | "other";
+export type RecordCategory = "audit" | "report" | "mou_photo" | "event_photo" | "partner_logo" | "client_logo" | "other";
+/** Pictures anyone can see, because they appear on the public /live page. */
+export const isPublicRecord = (c: string | undefined) => c === "mou_photo" || c === "event_photo" || c === "partner_logo" || c === "client_logo";
 
 /** An institute-wide file: audit, report or MoU photo (bytes come from /api/records/:id). */
 export type LibraryRecord = {

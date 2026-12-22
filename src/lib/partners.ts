@@ -17,3 +17,20 @@ export const PARTNERS: Partner[] = [
   { name: "ASI", logo: at("623dcb96-c73a-478f-a243-297fd6534aa6/asi.jpg") },
   { name: "QQSUDA", logo: at("ec9c7a4e-9377-4121-a9b1-65f955d37398/qqsuda.jpg") },
 ];
+
+/**
+ * The website publishes its client logos as one honeycomb picture, so each is cut out of it by
+ * the centre of its cell (in units where the picture is 1000 wide). `bottom` trims a cell early.
+ */
+export const CLIENTS_PICTURE = { src: at("0029be0b-eb1c-457d-8e1c-6bff06da50f0/nium-clients.png"), width: 1000, height: (1000 * 547) / 787 };
+export const CLIENTS: { name: string; x: number; y: number; bottom?: number }[] = [
+  { name: "Government of Telangana", x: 338, y: 130 },
+  { name: "Government of Andhra Pradesh", x: 504, y: 227 },
+  { name: "CDMA, Telangana", x: 671, y: 323 },
+  { name: "HMDA", x: 338, y: 323 },
+  { name: "GHMC", x: 338, y: 516 },
+  { name: "HMWSSB", x: 171, y: 613, bottom: 45 },
+  { name: "Hyderabad Growth Corridor Limited", x: 504, y: 420 },
+  { name: "DTCP, Telangana", x: 671, y: 516 },
+  { name: "GIZ", x: 171, y: 420 },
+];

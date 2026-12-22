@@ -1,6 +1,8 @@
-// Figures for the public /live page. No sign-in, so it returns headline counts and MoU photo
-// titles only: never money, issues, statuses that flag a problem, project names or people.
+// Figures for the public /live page. No sign-in, so it returns headline counts and the
+// names of pictures and partners uploaded for this page only: never money, issues, statuses that flag a problem, project names or people.
 import { createServerFn } from "@tanstack/react-start";
+
+export type LivePicture = { id: string; title: string; date: string | null };
 
 export type Live = {
   projects: number;
@@ -9,8 +11,10 @@ export type Live = {
   participants: number;
   clients: number;
   verticals: { id: string; name: string; projects: number; completed: number }[];
-  years: { fy: string; projects: number; participants: number }[];
-  mous: { id: string; title: string; date: string | null }[];
+  mous: LivePicture[];
+  photos: LivePicture[];
+  partners: LivePicture[];
+  clientLogos: LivePicture[];
 };
 
 // One result shared for a few seconds, so many open screens cost the database one query set.
@@ -25,11 +29,13 @@ export const getLive = createServerFn({ method: "GET" }).handler(async (): Promi
   return value;
 });
 
+const byName = (list: LivePicture[]) => list.sort((a, b) => a.title.localeCompare(b.title));
+
 async function load(): Promise<Live> {
   const { db } = await import("@/server/db.server");
   const sql = db();
-  const [[t], verticals, byYear, mous] = await Promise.all([
-    sql<Omit<Live, "verticals" | "years" | "mous">[]>`
+  const [[t], verticals, pictures] = await Promise.all([
+    sql<Omit<Live, "verticals" | "mous" | "photos" | "partners" | "clientLogos">[]>`
       select count(*)::int as projects,
         count(*) filter (where status = 'Completed')::int as completed,
         count(*) filter (where status = 'Ongoing')::int as ongoing,
@@ -40,22 +46,10 @@ async function load(): Promise<Live> {
     sql<Live["verticals"]>`
       select v.id, v.name, count(p.id)::int as projects, count(p.id) filter (where p.status = 'Completed')::int as completed
       from verticals v left join projects p on p.vertical_id = v.id group by v.id order by v.name`,
-    sql<{ y: number; projects: number; participants: number }[]>`
-      select extract(year from start_date - interval '3 months')::int as y, count(*)::int as projects, coalesce(sum(participants), 0)::int as participants
-      from projects where start_date <= current_date group by 1 order by 1`,
-    sql<Live["mous"]>`select id, title, record_date as date from records where category = 'mou_photo' order by coalesce(record_date, created_at::date) desc, created_at desc`,
+    sql<(LivePicture & { category: string })[]>`
+      select id, category, title, record_date as date from records where category in ('mou_photo', 'event_photo', 'partner_logo', 'client_logo')
+      order by coalesce(record_date, created_at::date) desc, created_at desc`,
   ]);
-  return { ...t!, verticals: [...verticals], years: lastYears(byYear), mous: [...mous] };
-}
-
-/** The latest five financial years with activity, quiet years between them included as zero. */
-export function lastYears(rows: { y: number; projects: number; participants: number }[]): Live["years"] {
-  if (!rows.length) return [];
-  const end = Math.max(...rows.map((r) => r.y));
-  const first = Math.min(...rows.map((r) => r.y).filter((y) => y > end - 5));
-  return Array.from({ length: end - first + 1 }, (_, i) => {
-    const y = first + i;
-    const r = rows.find((x) => x.y === y);
-    return { fy: `${y}-${String((y + 1) % 100).padStart(2, "0")}`, projects: r?.projects ?? 0, participants: r?.participants ?? 0 };
-  });
+  const of = (category: string) => pictures.filter((p) => p.category === category).map(({ id, title, date }) => ({ id, title, date }));
+  return { ...t!, verticals: [...verticals], mous: of("mou_photo"), photos: of("event_photo"), partners: byName(of("partner_logo")), clientLogos: byName(of("client_logo")) };
 }

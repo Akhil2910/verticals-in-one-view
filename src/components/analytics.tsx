@@ -1,6 +1,6 @@
 // Analytics panels for the dashboard: year on year and data completeness. Figures come from the pure functions in lib/insights.ts.
 import { Link } from "@tanstack/react-router";
-import { inr, inrCompact, pct, type Project, type Vertical } from "@/lib/data";
+import { inCrores, inr, pct, type Project, type Vertical } from "@/lib/data";
 import { byFinancialYear, completeness, COMPLETENESS_FIELDS } from "@/lib/insights";
 
 const empty = (text: string) => <p className="rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">{text}</p>;
@@ -18,7 +18,7 @@ export function YearOnYear({ projects }: { projects: Project[] }) {
           <tr className="text-left text-xs text-muted-foreground">
             <th className="pb-2 font-medium">Financial year</th>
             <th className="pb-2 font-medium">Projects started</th>
-            <th className="pb-2 font-medium">Total project cost</th>
+            <th className="pb-2 font-medium">Total project cost (₹ Crores)</th>
             <th className="pb-2 text-right font-medium">Received</th>
             <th className="pb-2 text-right font-medium">Participants</th>
           </tr>
@@ -36,7 +36,7 @@ export function YearOnYear({ projects }: { projects: Project[] }) {
               <td className="py-2.5 pr-4">
                 <div className="flex items-center gap-2">
                   <div className="h-2 flex-1 rounded-full bg-muted">{r.cost > 0 && <div className="h-full rounded-full bg-spent" style={{ width: `${Math.max(3, (r.cost / maxCost) * 100)}%` }} />}</div>
-                  <span className="w-28 whitespace-nowrap text-right tabular-nums" title={inr(r.cost)}>{r.cost ? inrCompact(r.cost) : "—"}</span>
+                  <span className="w-16 whitespace-nowrap text-right tabular-nums" title={inr(r.cost)}>{r.cost ? inCrores(r.cost) : "—"}</span>
                 </div>
               </td>
               <td className="py-2.5 text-right tabular-nums">{!r.cost ? "—" : r.received > 0 && pct(r.received, r.cost) === 0 ? "<1%" : `${pct(r.received, r.cost)}%`}</td>

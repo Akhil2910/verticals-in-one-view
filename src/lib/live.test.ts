@@ -1,13 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { lastYears } from "./live.functions";
 import { expenditureHeads, missingFiles, totalHours } from "./data";
+import { isPublicRecord } from "./types";
 
-describe("live page years", () => {
-  const row = (y: number, projects: number) => ({ y, projects, participants: 0 });
-  it("keeps the latest five years and fills quiet ones", () => {
-    expect(lastYears([row(2020, 1), row(2024, 2), row(2026, 45)]).map((r) => [r.fy, r.projects])).toEqual([["2024-25", 2], ["2025-26", 0], ["2026-27", 45]]);
+describe("files anyone can open", () => {
+  it("covers only the pictures made for the live page", () => {
+    expect(["audit", "report", "mou_photo", "event_photo", "partner_logo", "client_logo", "other", undefined].filter(isPublicRecord)).toEqual(["mou_photo", "event_photo", "partner_logo", "client_logo"]);
   });
-  it("copes with no dated projects", () => expect(lastYears([])).toEqual([]));
 });
 
 describe("files required before an update", () => {

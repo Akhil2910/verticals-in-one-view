@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { isPublicRecord } from "@/lib/types";
 
-// GET /api/records/:id — the bytes of an audit, report or MoU photo. MoU photos are public
-// (they are shown on /live); every other category needs an admin or official.
+// GET /api/records/:id — the bytes of an audit, report or picture. MoU photos, event photos and
+// partner and client logos are public (shown on /live); every other category needs an admin or official.
 export const Route = createFileRoute("/api/records/$id")({
   server: {
     handlers: {
@@ -11,7 +12,7 @@ export const Route = createFileRoute("/api/records/$id")({
         if (!/^[0-9a-f-]{36}$/i.test(params.id)) return new Response("Not found", { status: 404 });
         // Checked before the bytes are read, so a refused request stays cheap.
         const [head] = await db()<{ category: string }[]>`select category from records where id = ${params.id}`;
-        const isPublic = head?.category === "mou_photo";
+        const isPublic = isPublicRecord(head?.category);
         if (!isPublic) {
           const me = await currentUser();
           if (!me) return new Response("Sign in to view this file.", { status: 401 });

@@ -2,7 +2,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, FolderKanban, IndianRupee, Search, type LucideIcon } from "lucide-react";
 import { verticalStyle } from "@/lib/vertical-style";
-import { fmtDate, inr, inrExact, inrCompact, pct, searchText, totalHours, totals, yetToReceive, progressNotApplicable, type Project, type Vertical } from "@/lib/data";
+import { fmtDate, inCrores, inr, inrCompact, pct, searchText, totalHours, totals, yetToReceive, progressNotApplicable, type Project, type Vertical } from "@/lib/data";
 
 export const STATUSES = ["Ongoing", "Completed", "On hold"] as const;
 
@@ -220,14 +220,14 @@ export function ProjectsTable({
     });
   }, [projects, q, status, vert, client, sort]);
   const navigate = useNavigate();
-  const head = (key: SortKey, label: string, cls = "") => (
+  const head = (key: SortKey, label: string, cls = "", unit = "") => (
     <th className={`px-4 py-2.5 font-semibold ${cls}`} aria-sort={sort.key === key ? (sort.dir === 1 ? "ascending" : "descending") : "none"}>
       <button
         type="button"
         onClick={() => setSort((s) => ({ key, dir: s.key === key ? ((-s.dir) as 1 | -1) : key === "name" ? 1 : -1 }))}
-        className={`inline-flex items-center gap-1 uppercase tracking-wide hover:text-foreground ${sort.key === key ? "text-foreground" : ""}`}
+        className={`inline-flex items-center gap-1 whitespace-nowrap text-left uppercase tracking-wide hover:text-foreground ${sort.key === key ? "text-foreground" : ""}`}
       >
-        {label}
+        <span>{label}{unit && <span className="block font-normal">{unit}</span>}</span>
         {sort.key === key ? (sort.dir === 1 ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />) : <ArrowUpDown className="h-3 w-3 opacity-40" />}
       </button>
     </th>
@@ -270,8 +270,8 @@ export function ProjectsTable({
               {showVertical && head("vertical", "Vertical")}
               {head("status", "Status")}
               {head("progress", "Physical progress", "w-40")}
-              {head("cost", "Total cost", "text-right")}
-              {head("due", "Funds received", "w-44")}
+              {head("cost", "Total cost", "text-right", "(₹ Crores)")}
+              {head("due", "Received · Due", "w-44", "(%) · (₹ Crores)")}
               {head("updated", "Updated")}
             </tr>
           </thead>
@@ -303,10 +303,10 @@ export function ProjectsTable({
                     </div>
                   )}
                 </td>
-                <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums" title={inr(p.total_cost)}>{inrCompact(p.total_cost)}</td>
+                <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums" title={inr(p.total_cost)}>{inCrores(p.total_cost)}</td>
                 <td className="px-4 py-3">
                   <FundsBar received={Number(p.amount_received)} pending={yetToReceive(p)} className="h-1.5" />
-                  <div className="mt-1 text-xs tabular-nums text-muted-foreground">{pct(Number(p.amount_received), Number(p.total_cost))}% · {inrCompact(yetToReceive(p))} due</div>
+                  <div className="mt-1 text-xs tabular-nums text-muted-foreground">{pct(Number(p.amount_received), Number(p.total_cost))}% · {inCrores(yetToReceive(p))} due</div>
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">{fmtDate(p.updated_at)}</td>
               </tr>
@@ -336,19 +336,19 @@ export function ProjectDetail({ p, verticalName, heading }: { p: Project; vertic
       ["8. Activities / milestones pending", p.milestones_pending],
       ["14. Expected date of completion", p.expected_completion ? fmtDate(p.expected_completion) : null],
     ]],
-    ["Financials", [
-      ["9. Total Project Cost / Sanctioned Amount", inrExact(p.total_cost)],
-      ["10. Amount received", inrExact(p.amount_received)],
-      ["11. Amount yet to be received", inrExact(yetToReceive(p))],
-      ["13. Amount receivable", inrExact(p.amount_receivable)],
+    ["Financials (₹ Crores)", [
+      ["9. Total Project Cost / Sanctioned Amount", inCrores(p.total_cost, true)],
+      ["10. Amount received", inCrores(p.amount_received, true)],
+      ["11. Amount yet to be received", inCrores(yetToReceive(p), true)],
+      ["13. Amount receivable", inCrores(p.amount_receivable, true)],
       ["Partner vendors", p.partner_vendors?.length ? <VendorTable vendors={p.partner_vendors} /> : null],
     ]],
-    ["Expenditure incurred", [
+    ["Expenditure incurred (₹ Crores)", [
       ["Man hours spent, by role", p.man_hours?.length ? <ManHoursTable p={p} /> : null],
-      ["Travel expenses", inrExact(p.travel_expenses)],
-      ["Equipment expenses", inrExact(p.equipment_expenses)],
-      ["Miscellaneous expenses", inrExact(p.misc_expenses)],
-      ["12. Total expenditure incurred", <span className="font-semibold">{inrExact(p.expenditure)}</span>],
+      ["Travel expenses", inCrores(p.travel_expenses, true)],
+      ["Equipment expenses", inCrores(p.equipment_expenses, true)],
+      ["Miscellaneous expenses", inCrores(p.misc_expenses, true)],
+      ["12. Total expenditure incurred", <span className="font-semibold">{inCrores(p.expenditure, true)}</span>],
     ]],
     ["Other", [
       ["15. Major issues / constraints / pending matters", p.issues],
@@ -381,17 +381,24 @@ export function ProjectDetail({ p, verticalName, heading }: { p: Project; vertic
 function ManHoursTable({ p }: { p: Project }) {
   return (
     <table className="w-full text-sm">
+      <thead className="text-xs text-muted-foreground">
+        <tr className="border-b">
+          <th className="pb-1 pr-3 text-left font-medium">Role</th>
+          <th className="pb-1 pr-3 text-right font-medium">Hours</th>
+          <th className="pb-1 text-right font-medium">Cost (₹ Crores)</th>
+        </tr>
+      </thead>
       <tbody>
         {p.man_hours.map((m, i) => (
           <tr key={i} className="border-b">
             <td className="py-1 pr-3 align-top font-medium">{m.role}</td>
-            <td className="whitespace-nowrap py-1 pr-3 text-right align-top tabular-nums">{Number(m.hours).toLocaleString("en-IN")} hours</td>
-            <td className="whitespace-nowrap py-1 text-right align-top tabular-nums text-muted-foreground">{m.amount == null ? "—" : inrExact(m.amount)}</td>
+            <td className="whitespace-nowrap py-1 pr-3 text-right align-top tabular-nums">{Number(m.hours).toLocaleString("en-IN")}</td>
+            <td className="whitespace-nowrap py-1 text-right align-top tabular-nums text-muted-foreground">{m.amount == null ? "—" : inCrores(m.amount, true)}</td>
           </tr>
         ))}
         <tr className="font-semibold">
           <td className="py-1 pr-3">Total</td>
-          <td className="whitespace-nowrap py-1 pr-3 text-right tabular-nums">{totalHours(p).toLocaleString("en-IN")} hours</td>
+          <td className="whitespace-nowrap py-1 pr-3 text-right tabular-nums">{totalHours(p).toLocaleString("en-IN")}</td>
           <td />
         </tr>
       </tbody>
@@ -402,12 +409,19 @@ function ManHoursTable({ p }: { p: Project }) {
 function VendorTable({ vendors }: { vendors: Project["partner_vendors"] }) {
   return (
     <table className="w-full text-sm">
+      <thead className="text-xs text-muted-foreground">
+        <tr className="border-b">
+          <th className="pb-1 pr-3 text-left font-medium">Vendor</th>
+          <th className="pb-1 pr-3 text-left font-medium">Scope</th>
+          <th className="pb-1 text-right font-medium">Amount (₹ Crores)</th>
+        </tr>
+      </thead>
       <tbody>
         {vendors.map((v, i) => (
           <tr key={i} className="border-b last:border-b-0">
             <td className="py-1 pr-3 align-top font-medium">{v.name}</td>
             <td className="py-1 pr-3 align-top text-muted-foreground">{v.scope ?? "—"}</td>
-            <td className="whitespace-nowrap py-1 text-right align-top tabular-nums">{v.amount == null ? "—" : inrExact(v.amount)}</td>
+            <td className="whitespace-nowrap py-1 text-right align-top tabular-nums">{v.amount == null ? "—" : inCrores(v.amount, true)}</td>
           </tr>
         ))}
       </tbody>
