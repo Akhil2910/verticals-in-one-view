@@ -11,7 +11,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import postgres from "postgres";
 
-const TABLES = ["verticals", "users", "projects", "project_files", "records"];
+const TABLES = ["verticals", "users", "projects", "project_files", "records", "room_bookings"];
 
 const url = process.env.DATABASE_URL;
 const out = process.argv[2];
@@ -47,7 +47,7 @@ BEGIN;
   for (const f of (await readdir(dir)).filter((f) => f.endsWith(".sql")).sort())
     schema += `\n-- ${f}\n${(await readFile(path.join(dir, f), "utf8")).trim()}\nINSERT INTO schema_migrations (name) VALUES ('${f}');\n`;
 
-  const wipe = ["records", "project_files", "projects", "sessions", "users", "verticals"].map((t) => `DELETE FROM ${t};\n`).join("");
+  const wipe = ["room_bookings", "records", "project_files", "projects", "sessions", "users", "verticals"].map((t) => `DELETE FROM ${t};\n`).join("");
   await writeFile(path.join(out, "nium_full.sql"), head("full database (tables + data), for an EMPTY database") + schema + data + "\nCOMMIT;\n");
   await writeFile(path.join(out, "nium_data.sql"), head("data only. REPLACES all records (and signs everyone out) in a database the app already set up") + "\n" + wipe + data + "\nCOMMIT;\n");
   console.log(`wrote ${path.join(out, "nium_full.sql")} and nium_data.sql`);

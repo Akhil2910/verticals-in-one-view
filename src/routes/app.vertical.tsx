@@ -3,6 +3,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import { DateRangeFilter } from "@/components/date-range-filter";
+import { RoomToday } from "@/components/room-today";
 import { PageHeader, ProjectsTable, SectionTitle, Stats } from "@/components/projects";
 import { Button } from "@/components/ui/button";
 import { inDateRange, projectsQuery, verticalsQuery } from "@/lib/data";
@@ -28,6 +29,7 @@ function MyVertical() {
         {me.verticalId && <Button asChild className="h-10"><Link to="/app/projects/new"><Plus className="h-4 w-4" />Add project</Link></Button>}
       </PageHeader>
       <Stats projects={mine} />
+      <RoomToday />
       <section className="space-y-3">
         <SectionTitle title="Projects" hint="Click a row to view or edit it." />
         <ProjectsTable projects={mine} verticals={verticals} showVertical={false} />

@@ -6,6 +6,7 @@ import { PageHeader, Stats } from "@/components/projects";
 import { DataCompleteness, YearOnYear } from "@/components/analytics";
 import { FilterBar } from "@/components/dashboard-filters";
 import { AttentionPanel, ClientsPanel, InsightStrip, Panel, RecentActivity, TopProjects, TrendChart, VendorsPanel } from "@/components/insights";
+import { RoomToday } from "@/components/room-today";
 import { VerticalPerformance } from "@/components/vertical-performance";
 import { Button } from "@/components/ui/button";
 import { projectsQuery, verticalsQuery } from "@/lib/data";
@@ -68,6 +69,8 @@ function Dashboard() {
         <Stats projects={projects} />
         <InsightStrip projects={projects} verticals={verticals} attention={attention} />
       </section>
+
+      <RoomToday />
 
       <section className="space-y-3">
         <SectionHeading icon={Layers} title="How each vertical is doing" hint="Click a vertical to open it." />

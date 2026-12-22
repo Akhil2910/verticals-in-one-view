@@ -7,7 +7,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import postgres from "postgres";
 
-const TABLES = ["verticals", "users", "projects", "project_files", "records"];
+const TABLES = ["verticals", "users", "projects", "project_files", "records", "room_bookings"];
 
 const url = process.env.DATABASE_URL;
 const args = process.argv.slice(2);
@@ -45,7 +45,7 @@ try {
 
   await sql.begin(async (tx) => {
     // Children first, so foreign keys never block the delete.
-    for (const t of ["records", "project_files", "projects", "sessions", "users", "verticals"]) await tx`delete from ${tx(t)}`;
+    for (const t of ["room_bookings", "records", "project_files", "projects", "sessions", "users", "verticals"]) await tx`delete from ${tx(t)}`;
     for (const t of TABLES) {
       const rows = data.tables[t] ?? [];
       // Only the columns the file has: ones added since it was exported keep their defaults.

@@ -77,15 +77,15 @@ function LivePage() {
           </Section>
         )}
 
-        <Section title="Our partners">
-          <ul className={logoGrid}>{partners.map((p) => <PartnerCard key={p.logo} p={p} />)}</ul>
-        </Section>
-
         <Section title="Our clients">
           <ul className={logoGrid}>
             {CLIENTS.map((c) => <ClientCard key={c.name} c={c} />)}
             {logos(data.clientLogos).map((p) => <PartnerCard key={p.logo} p={p} />)}
           </ul>
+        </Section>
+
+        <Section title="Our partners">
+          <ul className={logoGrid}>{partners.map((p) => <PartnerCard key={p.logo} p={p} />)}</ul>
         </Section>
 
         <Section title="MoUs and agreements">

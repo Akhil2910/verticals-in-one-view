@@ -1,7 +1,7 @@
 import { createFileRoute, Link, Outlet, redirect, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Archive, LayoutDashboard, FolderKanban, MonitorPlay, Layers, List, Users, FileText, KeyRound, LogOut, Menu, Plus, X } from "lucide-react";
+import { Archive, CalendarClock, LayoutDashboard, FolderKanban, MonitorPlay, Layers, List, Users, FileText, KeyRound, LogOut, Menu, Plus, X } from "lucide-react";
 import { signOut as endSession } from "@/lib/api.functions";
 import { fetchMe, projectsQuery, verticalsQuery } from "@/lib/data";
 import { verticalStyle } from "@/lib/vertical-style";
@@ -43,7 +43,7 @@ function AppLayout() {
   const projects = useQuery({ ...projectsQuery, enabled: showVerticals });
   const countFor = (id: string) => projects.data?.filter((p) => p.vertical_id === id).length ?? 0;
 
-  const roleLabel = me.role === "admin" ? "Administrator" : me.role === "official" ? "Official (view only)" : "Vertical Head";
+  const roleLabel = me.role === "admin" ? "Administrator" : me.role === "official" ? "Official" : "Vertical Head";
   const initials = (me.name ?? "U").split(" ").map((s: string) => s[0]).join("").slice(0, 2).toUpperCase();
 
   const nav = (
@@ -55,6 +55,7 @@ function AppLayout() {
       {me.role === "admin" && <Link to="/app/projects/new" className={linkCls} activeProps={activeCls}><Plus className="h-4 w-4" />New project</Link>}
       <Link to="/app/report" className={linkCls} activeProps={activeCls}><FileText className="h-4 w-4" />Reports</Link>
       {me.role !== "vertical_head" && <Link to="/app/records" className={linkCls} activeProps={activeCls}><Archive className="h-4 w-4" />Audits &amp; reports</Link>}
+      <Link to="/app/room" className={linkCls} activeProps={activeCls}><CalendarClock className="h-4 w-4" />Conference room</Link>
       <a href="/live" target="_blank" rel="noreferrer" className={linkCls}><MonitorPlay className="h-4 w-4" />Live presentation</a>
       <Link to="/app/account" className={linkCls} activeProps={activeCls}><KeyRound className="h-4 w-4" />Change password</Link>
       {showVerticals && verticals.data && (

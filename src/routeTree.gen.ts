@@ -17,6 +17,7 @@ import { Route as AppAccountRouteImport } from './routes/app.account'
 import { Route as AppDashboardRouteImport } from './routes/app.dashboard'
 import { Route as AppRecordsRouteImport } from './routes/app.records'
 import { Route as AppReportRouteImport } from './routes/app.report'
+import { Route as AppRoomRouteImport } from './routes/app.room'
 import { Route as AppVerticalRouteImport } from './routes/app.vertical'
 import { Route as ApiFilesIdRouteImport } from './routes/api.files.$id'
 import { Route as ApiRecordsIdRouteImport } from './routes/api.records.$id'
@@ -66,6 +67,11 @@ const AppRecordsRoute = AppRecordsRouteImport.update({
 const AppReportRoute = AppReportRouteImport.update({
   id: '/report',
   path: '/report',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppRoomRoute = AppRoomRouteImport.update({
+  id: '/room',
+  path: '/room',
   getParentRoute: () => AppRoute,
 } as any)
 const AppVerticalRoute = AppVerticalRouteImport.update({
@@ -128,6 +134,7 @@ export interface FileRoutesByFullPath {
   '/app/dashboard': typeof AppDashboardRoute
   '/app/records': typeof AppRecordsRoute
   '/app/report': typeof AppReportRoute
+  '/app/room': typeof AppRoomRoute
   '/app/vertical': typeof AppVerticalRoute
   '/api/files/$id': typeof ApiFilesIdRoute
   '/api/records/$id': typeof ApiRecordsIdRoute
@@ -148,6 +155,7 @@ export interface FileRoutesByTo {
   '/app/dashboard': typeof AppDashboardRoute
   '/app/records': typeof AppRecordsRoute
   '/app/report': typeof AppReportRoute
+  '/app/room': typeof AppRoomRoute
   '/app/vertical': typeof AppVerticalRoute
   '/api/files/$id': typeof ApiFilesIdRoute
   '/api/records/$id': typeof ApiRecordsIdRoute
@@ -169,6 +177,7 @@ export interface FileRoutesById {
   '/app/dashboard': typeof AppDashboardRoute
   '/app/records': typeof AppRecordsRoute
   '/app/report': typeof AppReportRoute
+  '/app/room': typeof AppRoomRoute
   '/app/vertical': typeof AppVerticalRoute
   '/api/files/$id': typeof ApiFilesIdRoute
   '/api/records/$id': typeof ApiRecordsIdRoute
@@ -191,6 +200,7 @@ export interface FileRouteTypes {
     | '/app/dashboard'
     | '/app/records'
     | '/app/report'
+    | '/app/room'
     | '/app/vertical'
     | '/api/files/$id'
     | '/api/records/$id'
@@ -211,6 +221,7 @@ export interface FileRouteTypes {
     | '/app/dashboard'
     | '/app/records'
     | '/app/report'
+    | '/app/room'
     | '/app/vertical'
     | '/api/files/$id'
     | '/api/records/$id'
@@ -231,6 +242,7 @@ export interface FileRouteTypes {
     | '/app/dashboard'
     | '/app/records'
     | '/app/report'
+    | '/app/room'
     | '/app/vertical'
     | '/api/files/$id'
     | '/api/records/$id'
@@ -308,6 +320,13 @@ declare module '@tanstack/react-router' {
       path: '/report'
       fullPath: '/app/report'
       preLoaderRoute: typeof AppReportRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/room': {
+      id: '/app/room'
+      path: '/room'
+      fullPath: '/app/room'
+      preLoaderRoute: typeof AppRoomRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/vertical': {
@@ -388,6 +407,7 @@ interface AppRouteChildren {
   AppDashboardRoute: typeof AppDashboardRoute
   AppRecordsRoute: typeof AppRecordsRoute
   AppReportRoute: typeof AppReportRoute
+  AppRoomRoute: typeof AppRoomRoute
   AppVerticalRoute: typeof AppVerticalRoute
   AppAdminUsersRoute: typeof AppAdminUsersRoute
   AppAdminVerticalsRoute: typeof AppAdminVerticalsRoute
@@ -403,6 +423,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppDashboardRoute: AppDashboardRoute,
   AppRecordsRoute: AppRecordsRoute,
   AppReportRoute: AppReportRoute,
+  AppRoomRoute: AppRoomRoute,
   AppVerticalRoute: AppVerticalRoute,
   AppAdminUsersRoute: AppAdminUsersRoute,
   AppAdminVerticalsRoute: AppAdminVerticalsRoute,
