@@ -14,7 +14,7 @@ export type Attention = {
 };
 
 /** Projects behind the due-date and payment headline figures, as of `today`. */
-export function attention(projects: Project[], today = new Date(), soonDays = 60): Attention {
+export function attention(projects: Project[], today = new Date(), soonDays = 90): Attention {
   const t = iso(today);
   const soon = iso(new Date(today.getTime() + soonDays * DAY));
   const open = projects.filter((p) => p.status !== "Completed");
@@ -109,6 +109,33 @@ export function averageProgress(projects: Project[], verticals: Pick<Vertical, "
   const measured = measuredProgress(projects, verticals);
   const sum = measured.reduce((a, p) => a + Number(p.physical_progress), 0);
   return { percent: measured.length ? Math.round(sum / measured.length) : null, projects: measured.length };
+}
+
+/** Share of a project's time that has passed (0–100), or null without usable dates. */
+export function timeUsed(p: Pick<Project, "start_date" | "expected_completion" | "end_date">, today = new Date()) {
+  const due = dueDate(p);
+  if (!p.start_date || !due || due <= p.start_date) return null;
+  const start = Date.parse(p.start_date);
+  return Math.round(Math.min(1, Math.max(0, (Date.parse(iso(today)) - start) / (Date.parse(due) - start))) * 100);
+}
+
+/** Points by which time used may run ahead of work done before a project counts as behind. */
+export const BEHIND_BY = 20;
+
+/** Every ongoing project in exactly one group, in the order given. */
+export function schedule(projects: Project[], verticals: Pick<Vertical, "id" | "name">[], today = new Date()) {
+  const out = { overdue: [] as Project[], behind: [] as Project[], onTrack: [] as Project[], unknown: [] as Project[] };
+  const measured = new Set(measuredProgress(projects, verticals));
+  for (const p of projects) {
+    if (p.status !== "Ongoing") continue;
+    const due = dueDate(p);
+    const used = timeUsed(p, today);
+    if (due && due < iso(today)) out.overdue.push(p);
+    else if (used === null || !measured.has(p)) out.unknown.push(p);
+    else if (used - Number(p.physical_progress) >= BEHIND_BY) out.behind.push(p);
+    else out.onTrack.push(p);
+  }
+  return out;
 }
 
 /** Projects started and their total cost per financial year (by commencement date), oldest first. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attention, averageProgress, byFinancialYear, byTotalCost, financialYears, fyOf, fyRange, monthlyTrend } from "./insights";
+import { attention, averageProgress, byFinancialYear, byTotalCost, financialYears, fyOf, fyRange, monthlyTrend, schedule, timeUsed } from "./insights";
 import type { Project } from "./types";
 
 const base: Project = {
@@ -70,5 +70,22 @@ describe("cost order", () => {
   it("puts the costliest vertical first, then the one with more projects", () => {
     const list = [p({ vertical_id: "a" }), p({ vertical_id: "b", total_cost: 5 }), p({ vertical_id: "b", total_cost: 5 }), p({ vertical_id: "c", total_cost: 8 })];
     expect(byTotalCost([{ id: "none" }, { id: "a" }, { id: "c" }, { id: "b" }], list).map((v) => v.id)).toEqual(["b", "c", "a", "none"]);
+  });
+});
+
+describe("schedule", () => {
+  const vs = [{ id: "v", name: "Any" }, { id: "t", name: "Training & Capacity Building" }];
+  const half = { start_date: "2026-09-03", end_date: "2027-01-01" }; // 60 of 120 days used on 2 Nov
+  it("measures time used and leaves out projects without usable dates", () => {
+    expect(timeUsed(p(half), today)).toBe(50);
+    expect(timeUsed(p({ start_date: "2026-12-01", end_date: "2027-01-01" }), today)).toBe(0);
+    expect(timeUsed(p({ end_date: "2027-01-01" }), today)).toBeNull();
+  });
+  it("puts each ongoing project in one group", () => {
+    const s = schedule([
+      p({ end_date: "2026-11-01" }), p({ ...half, physical_progress: 30 }), p({ ...half, physical_progress: 31 }), p({}),
+      p({ ...half, vertical_id: "t", physical_progress_not_applicable: true }), p({ ...half, status: "Completed" }),
+    ], vs, today);
+    expect([s.overdue, s.behind, s.onTrack, s.unknown].map((x) => x.length)).toEqual([1, 1, 1, 2]);
   });
 });

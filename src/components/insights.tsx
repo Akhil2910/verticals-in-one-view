@@ -6,7 +6,7 @@ import { verticalStyle } from "@/lib/vertical-style";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { fmtDate, inr, inrCompact, pct, yetToReceive, type Project, type Vertical } from "@/lib/data";
 import { keyPoints, SIZE_BANDS, applyView, type ProjectView } from "@/lib/drill";
-import { averageProgress, clientKey, distinctClients, monthLabel, monthlyTrend, totalParticipants, type Attention } from "@/lib/insights";
+import { averageProgress, clientKey, distinctClients, dueDate, measuredProgress, monthLabel, monthlyTrend, schedule, timeUsed, totalParticipants, type Attention } from "@/lib/insights";
 import { Drill } from "./drill";
 
 /** Second row of headline figures: the ones the summary panel doesn't cover. */
@@ -18,7 +18,7 @@ export function InsightStrip({ projects, verticals, attention, base = {} }: { pr
   const items: [string, string, string, LucideIcon, string, string, boolean][] = [
     ["People trained", trained.toLocaleString("en-IN"), "in training programmes", Users, "bg-spent/10 text-spent", "trained", trained > 0],
     ["Average progress", progress.percent === null ? "—" : `${progress.percent}%`, `of ${many(progress.projects, "ongoing project")}`, Gauge, "bg-ongoing/10 text-ongoing", "progress", progress.projects > 0],
-    ["Past the due date", String(attention.overdue.length), attention.dueSoon.length ? `${attention.dueSoon.length} more due in 60 days` : "none due in the next 60 days", CalendarClock, "bg-alert/10 text-[#b5481c]", "overdue", attention.overdue.length > 0],
+    ["Past the due date", String(attention.overdue.length), attention.dueSoon.length ? `${attention.dueSoon.length} more due in 90 days` : "none due in the next 90 days", CalendarClock, "bg-alert/10 text-[#b5481c]", "overdue", attention.overdue.length > 0],
     ["Due on completed work", inrCompact(dueOnDone), `from ${many(attention.duesOnCompleted.length, "project")}`, IndianRupee, "bg-due/15 text-[#0b7a8e]", "payment-due", dueOnDone > 0],
   ];
   return (
@@ -274,5 +274,86 @@ export function KeyPoints({ projects, verticals, base = {} }: { projects: Projec
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Whether ongoing work keeps pace with its dates: four groups, and the costliest projects running late. */
+export function SchedulePanel({ projects, verticals, base = {}, n = 4 }: { projects: Project[]; verticals: Vertical[]; base?: ProjectView; n?: number }) {
+  const s = schedule(projects, verticals);
+  const groups = [
+    ["Past due date", s.overdue.length, "bg-alert", "overdue"],
+    ["Behind", s.behind.length, "bg-alert/45", "behind"],
+    ["On schedule", s.onTrack.length, "bg-ongoing", "on-track"],
+    ["Not known", s.unknown.length, "bg-muted-foreground/35", "no-schedule"],
+  ] as const;
+  const late = [...s.overdue, ...s.behind].sort((a, b) => Number(b.total_cost) - Number(a.total_cost));
+  return (
+    <Panel title="Is ongoing work on schedule?" hint="Behind: time used is 20 points or more ahead of work done. Not known: dates or progress missing." className="min-w-0">
+      <div className="flex h-2 gap-0.5 overflow-hidden rounded-full">
+        {groups.filter(([, c]) => c > 0).map(([k, c, tone]) => <div key={k} className={tone} style={{ flexGrow: c, flexBasis: 0 }} />)}
+      </div>
+      <div className="mt-2 grid grid-cols-2 gap-1 sm:grid-cols-4">
+        {groups.map(([k, c, tone, show]) => (
+          <Drill key={k} view={{ ...base, show }} on={c > 0} className="px-1 py-0.5">
+            <div className="flex items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground"><span className={`h-2 w-2 rounded-full ${tone}`} />{k}</div>
+            <div className="text-lg font-semibold leading-tight tabular-nums">{c}</div>
+          </Drill>
+        ))}
+      </div>
+      {late.length > 0 && (
+        <div className="mt-2 border-t pt-2">
+          <div className="flex justify-between gap-3 px-1 text-[11px] text-muted-foreground"><span>Costliest running late</span><span>Time used · work done</span></div>
+          <ul>
+            {late.slice(0, n).map((p) => {
+              const used = timeUsed(p);
+              return (
+                <li key={p.id}>
+                  <Link to="/app/projects/$id" params={{ id: p.id }} title={p.name} className="flex items-baseline gap-3 rounded-lg px-1 py-1 text-sm transition-colors hover:bg-muted/50">
+                    <span className="min-w-0 flex-1 truncate font-medium">{p.name}</span>
+                    <span className="shrink-0 tabular-nums">{used === null ? "—" : `${used}%`} · <span className="font-semibold">{Number(p.physical_progress)}%</span></span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+          {late.length > n && <Drill view={{ ...base, show: "late" }} hover="hover:underline" className="mt-1 px-1 text-xs font-medium text-brand">See all {late.length} projects</Drill>}
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+/** Ongoing projects due in the next 90 days, soonest first, with how far along they are. */
+export function DeadlinesPanel({ projects, verticals, attention, base = {}, n = 6 }: { projects: Project[]; verticals: Vertical[]; attention: Attention; base?: ProjectView; n?: number }) {
+  const measured = new Set(measuredProgress(projects, verticals));
+  const list = attention.dueSoon;
+  // Whole days from today's date to the due date, both taken as UTC midnights.
+  const today = Date.parse(new Date().toISOString().slice(0, 10));
+  const daysLeft = (p: Project) => Math.round((Date.parse(dueDate(p)!) - today) / 86_400_000);
+  const inDays = (d: number) => (d === 0 ? "today" : d === 1 ? "tomorrow" : `in ${d} days`);
+  return (
+    <Panel title="Finishing in the next 90 days" hint="Ongoing projects, soonest first." className="min-w-0">
+      {list.length === 0 ? (
+        <p className="py-6 text-center text-sm text-muted-foreground">No ongoing project is due in the next 90 days.</p>
+      ) : (
+        <ul>
+          {list.slice(0, n).map((p) => (
+            <li key={p.id}>
+              <Link to="/app/projects/$id" params={{ id: p.id }} title={p.name} className="block rounded-lg px-1 py-1 transition-colors hover:bg-muted/50">
+                <div className="flex items-baseline gap-3 text-sm">
+                  <span className="min-w-0 flex-1 truncate font-medium">{p.name}</span>
+                  <span className="shrink-0 font-semibold tabular-nums">{fmtDate(dueDate(p))}</span>
+                </div>
+                <div className="flex justify-between gap-3 text-[11px] leading-tight text-muted-foreground">
+                  <span className="truncate">{verticals.find((v) => v.id === p.vertical_id)?.name ?? "—"}{measured.has(p) && ` · ${Number(p.physical_progress)}% done`}</span>
+                  <span className="shrink-0">{inDays(daysLeft(p))}</span>
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      {list.length > n && <Drill view={{ ...base, show: "due-soon" }} hover="hover:underline" className="mt-1 px-1 text-xs font-medium text-brand">See all {list.length} projects</Drill>}
+    </Panel>
   );
 }

@@ -5,7 +5,7 @@ import { ChevronDown, FileText, Plus } from "lucide-react";
 import { Stats } from "@/components/projects";
 import { YearOnYear } from "@/components/analytics";
 import { FilterBar } from "@/components/dashboard-filters";
-import { ClientsPanel, InsightStrip, KeyPoints, Panel, RecentActivity, SizePanel, TopProjects, TrendChart, VendorsPanel } from "@/components/insights";
+import { ClientsPanel, DeadlinesPanel, InsightStrip, KeyPoints, Panel, RecentActivity, SchedulePanel, SizePanel, TopProjects, TrendChart, VendorsPanel } from "@/components/insights";
 import { RoomToday } from "@/components/room-today";
 import { VerticalPerformance } from "@/components/vertical-performance";
 import { Button } from "@/components/ui/button";
@@ -73,6 +73,13 @@ function Dashboard() {
         <VerticalPerformance projects={projects} verticals={shownVerticals} styleFrom={verticals} base={filters} />
         <TopProjects projects={projects} verticals={verticals} base={filters} />
       </div>
+
+      {projects.some((p) => p.status === "Ongoing") && (
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+          <SchedulePanel projects={projects} verticals={verticals} base={filters} />
+          <DeadlinesPanel projects={projects} verticals={verticals} attention={attention} base={filters} />
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)]">
         <Panel title="Year on year" hint="By the financial year in which work began." className="min-w-0 md:col-span-2 xl:col-span-1"><YearOnYear projects={projects} base={filters} /></Panel>
