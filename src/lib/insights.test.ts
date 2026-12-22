@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attention, byFinancialYear, completeness, financialYears, fyOf, fyRange, isMeaningful, monthlyTrend } from "./insights";
+import { attention, averageProgress, byFinancialYear, completeness, financialYears, fyOf, fyRange, isMeaningful, monthlyTrend } from "./insights";
 import type { Project } from "./types";
 
 const base: Project = {
@@ -31,6 +31,15 @@ describe("attention", () => {
     expect(isMeaningful(" - ")).toBe(false);
     expect(isMeaningful("Receipt of the PO awaited")).toBe(true);
   });
+});
+
+describe("average progress", () => {
+  const verticals = [{ id: "v", name: "Training & Capacity Building" }];
+  it("covers ongoing work where progress applies", () => {
+    const ps = [p({ physical_progress: 20 }), p({ physical_progress: 50 }), p({ physical_progress: 100, status: "Completed" }), p({ physical_progress_not_applicable: true })];
+    expect(averageProgress(ps, verticals)).toEqual({ percent: 35, projects: 2 });
+  });
+  it("is empty when nothing is ongoing", () => expect(averageProgress([], verticals).percent).toBeNull());
 });
 
 describe("financial years", () => {

@@ -11,7 +11,7 @@ import type { Project, Vertical } from "./types";
 // Loaded inside handlers so the server-only modules never reach the browser bundle.
 const server = async () => ({ ...(await import("@/server/db.server")), ...(await import("@/server/auth.server")) });
 
-const STATUS = z.string().refine((s) => ["Ongoing", "Completed", "On hold"].includes(s), "Unknown status");
+const STATUS = z.string().refine((s) => ["Ongoing", "Completed"].includes(s), "Unknown status");
 const text = z.string().max(10_000).nullable();
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable();
 const money = z.number().min(0).max(1e13);

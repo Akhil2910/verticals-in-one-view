@@ -1,6 +1,5 @@
-import { Bar, BarChart, CartesianGrid, Cell, Label, Pie, PieChart, Tooltip, XAxis, YAxis } from "recharts";
+import { Cell, Label, Pie, PieChart, Tooltip } from "recharts";
 import { CircleDot, Layers, Wallet } from "lucide-react";
-import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { inrCompact, pct, totals, type Project, type Vertical } from "@/lib/data";
 import { verticalStyle } from "@/lib/vertical-style";
 import { STATUS_STYLE, STATUSES } from "./projects";
@@ -140,49 +139,6 @@ export function PortfolioDonuts({
       <ChartCard title="Funds position" subtitle="Total project cost split by what has come in." icon={Wallet} tone="bg-received/10 text-received">
         <Donut slices={funds} center={`${pct(t.received, t.cost)}%`} centerLabel="received" format={(n) => inrCompact(n)} />
       </ChartCard>
-    </div>
-  );
-}
-
-const fundsConfig = {
-  received: { label: "Received", color: "var(--received)" },
-  pending: { label: "Yet to receive", color: "var(--due)" },
-} satisfies ChartConfig;
-
-/** Total cost per vertical as one bar, split into received and yet to receive. Largest first. */
-export function FundsByVertical({ projects, verticals, onVertical }: { projects: Project[]; verticals: Vertical[]; onVertical?: (id: string) => void }) {
-  const funds = verticals
-    .map((v) => {
-      const t = totals(projects.filter((p) => p.vertical_id === v.id));
-      return { id: v.id, name: v.name, received: t.received, pending: t.pending, cost: t.cost };
-    })
-    .filter((d) => d.cost > 0)
-    .sort((a, b) => b.cost - a.cost);
-  return (
-    <ChartCard title="Funds by vertical" subtitle="Each bar is the total project cost, split into received and yet to receive. Click a bar to filter." icon={Wallet} tone="bg-due/15 text-[#0b7a8e]">
-      {funds.length === 0 ? (
-        <div className="flex h-40 w-full items-center justify-center text-sm text-muted-foreground">No project costs recorded in this view.</div>
-      ) : (
-        <ChartContainer config={fundsConfig} className="aspect-auto w-full" style={{ height: Math.max(140, funds.length * 44 + 40) }}>
-          <BarChart data={funds} layout="vertical" margin={{ left: 4, right: 24 }} barCategoryGap={12}>
-            <CartesianGrid horizontal={false} strokeDasharray="3 3" />
-            <XAxis type="number" tickLine={false} axisLine={false} tickFormatter={(v: number) => inrCompact(v)} />
-            <YAxis type="category" dataKey="name" tickLine={false} axisLine={false} width={180} tick={{ fontSize: 12 }} />
-            <ChartTooltip cursor={{ fill: "var(--muted)" }} content={<ChartTooltipContent formatter={(v, name) => <TooltipRow label={fundsConfig[name as keyof typeof fundsConfig]?.label} value={inrCompact(Number(v))} />} />} />
-            <Bar dataKey="received" stackId="f" fill="var(--color-received)" className={onVertical ? "cursor-pointer" : ""} onClick={(d: { id?: string }) => d.id && onVertical?.(d.id)} />
-            <Bar dataKey="pending" stackId="f" fill="var(--color-pending)" radius={[0, 4, 4, 0]} className={onVertical ? "cursor-pointer" : ""} onClick={(d: { id?: string }) => d.id && onVertical?.(d.id)} />
-          </BarChart>
-        </ChartContainer>
-      )}
-    </ChartCard>
-  );
-}
-
-function TooltipRow({ label, value }: { label: React.ReactNode; value: string }) {
-  return (
-    <div className="flex w-full justify-between gap-4">
-      <span className="text-muted-foreground">{label}</span>
-      <span className="font-mono font-medium tabular-nums">{value}</span>
     </div>
   );
 }

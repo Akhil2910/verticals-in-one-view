@@ -30,7 +30,7 @@ export const CLIENTS: { name: string; x: number; y: number; bottom?: number }[] 
   { name: "HMDA", x: 338, y: 323 },
   { name: "GHMC", x: 338, y: 516 },
   { name: "HMWSSB", x: 171, y: 613, bottom: 45 },
-  { name: "Hyderabad Growth Corridor Limited", x: 504, y: 420 },
+  { name: "Hyderabad Growth Corridor", x: 504, y: 420 },
   { name: "DTCP, Telangana", x: 671, y: 516 },
   { name: "GIZ", x: 171, y: 420 },
 ];

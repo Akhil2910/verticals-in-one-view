@@ -1,12 +1,12 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
-import { AlertTriangle, Building, CalendarRange, ClipboardCheck, FileText, History, Layers, List, PieChart, Plus, TrendingUp, Truck, type LucideIcon } from "lucide-react";
-import { PageHeader, Stats, VerticalCards } from "@/components/projects";
+import { useMemo, useState } from "react";
+import { AlertTriangle, CalendarRange, ChevronDown, FileText, Layers, List, Plus, Trophy, type LucideIcon } from "lucide-react";
+import { PageHeader, Stats } from "@/components/projects";
 import { DataCompleteness, YearOnYear } from "@/components/analytics";
-import { FundsByVertical, PortfolioDonuts } from "@/components/dashboard-charts";
 import { FilterBar } from "@/components/dashboard-filters";
 import { AttentionPanel, ClientsPanel, InsightStrip, Panel, RecentActivity, TopProjects, TrendChart, VendorsPanel } from "@/components/insights";
+import { VerticalPerformance } from "@/components/vertical-performance";
 import { Button } from "@/components/ui/button";
 import { projectsQuery, verticalsQuery } from "@/lib/data";
 import { applyFilters, parseFilters, period, periodLabel, type DashboardFilters } from "@/lib/filters";
@@ -22,16 +22,6 @@ export const Route = createFileRoute("/app/dashboard")({
     Promise.all([context.queryClient.ensureQueryData(projectsQuery), context.queryClient.ensureQueryData(verticalsQuery)]),
   component: Dashboard,
 });
-
-const SECTIONS = [
-  ["overview", "Overview"],
-  ["charts", "Charts"],
-  ["years", "Year on year"],
-  ["partners", "Clients & vendors"],
-  ["verticals", "Verticals"],
-  ["attention", "Needs attention"],
-  ["quality", "Data quality"],
-] as const;
 
 function Dashboard() {
   const { data: all } = useSuspenseQuery(projectsQuery);
@@ -49,14 +39,14 @@ function Dashboard() {
   const range = period(filters);
   const shownVerticals = filters.v ? verticals.filter((v) => v.id === filters.v) : verticals;
   const scope = [filters.v ? (verticals.find((v) => v.id === filters.v)?.name ?? "One vertical") : "All verticals", filters.c].filter(Boolean).join(" · ");
-  const flagged = attention.overdue.length + attention.onHold.length + attention.duesOnCompleted.length;
+  const [more, setMore] = useState(false);
   const label = periodLabel(filters);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageHeader
         eyebrow={scope}
-        title="Dashboard"
+        title="Institute overview"
         description={label === "All time" ? "Every project and programme across NIUM, in one view." : <>Activity during <span className="font-semibold text-foreground">{label}</span>: projects running at any point in this period.</>}
       >
         <Button asChild variant="outline" className="h-9">
@@ -72,84 +62,57 @@ function Dashboard() {
         )}
       </PageHeader>
 
-      {/* Page-wide filters and section links stay in reach while scrolling. */}
-      <div className="no-print sticky top-14 z-20 -mx-4 space-y-3 border-b bg-background/95 px-4 py-3 backdrop-blur sm:-mx-8 sm:px-8 lg:top-0">
-        <FilterBar filters={filters} verticals={verticals} clients={clients} years={years} counts={statusCounts} onChange={setFilters} />
-        <nav className="flex gap-1 overflow-x-auto text-sm [scrollbar-width:none]" aria-label="Dashboard sections">
-          {SECTIONS.map(([id, text]) => (
-            <a key={id} href={`#${id}`} className="shrink-0 rounded-md px-2.5 py-1 text-muted-foreground transition hover:bg-muted hover:text-foreground">
-              {text}
-              {id === "attention" && flagged > 0 && <span className="ml-1.5 rounded-full bg-onhold/15 px-1.5 text-xs font-semibold text-foreground">{flagged}</span>}
-            </a>
-          ))}
-        </nav>
-      </div>
+      <FilterBar filters={filters} verticals={verticals} clients={clients} years={years} counts={statusCounts} onChange={setFilters} />
 
-      <section id="overview" className="scroll-mt-40 space-y-4">
+      <section className="space-y-4" aria-label="Headline figures">
         <Stats projects={projects} />
         <InsightStrip projects={projects} verticals={verticals} attention={attention} />
       </section>
 
-      <div id="charts" className="scroll-mt-40 space-y-4">
-        <SectionHeading icon={PieChart} title="At a glance" hint="Click a slice or a legend row to filter the dashboard." />
-        <PortfolioDonuts
-          projects={projects}
-          verticals={shownVerticals}
-          styleFrom={verticals}
-          onVertical={(id) => setFilters({ v: filters.v === id ? undefined : id })}
-          onStatus={(s) => setFilters({ status: filters.status === s ? undefined : s })}
-        />
-        <SectionHeading icon={TrendingUp} title="Trends & funds" />
-        <Panel title="Activity by month" hint={range.from ? `Projects started during ${label}.` : "By month of commencement."}>
-          <TrendChart projects={projects} range={range} />
-        </Panel>
-        <div className="grid gap-4 xl:grid-cols-3">
-          <div className="xl:col-span-2">
-            <FundsByVertical projects={projects} verticals={shownVerticals} onVertical={(id) => setFilters({ v: filters.v === id ? undefined : id })} />
-          </div>
-          <Panel title="Largest projects" hint="By total project cost, with the share received.">
-            <TopProjects projects={projects} verticals={verticals} />
-          </Panel>
-        </div>
+      <section className="space-y-3">
+        <SectionHeading icon={Layers} title="How each vertical is doing" hint="Click a vertical to open it." />
+        <VerticalPerformance projects={projects} verticals={shownVerticals} styleFrom={verticals} />
+      </section>
+
+      <div className="grid gap-6 xl:grid-cols-3">
+        <section className="min-w-0 space-y-3 xl:col-span-2">
+          <SectionHeading icon={AlertTriangle} title="Needs attention" />
+          <AttentionPanel attention={attention} verticals={verticals} />
+        </section>
+        <section className="min-w-0 space-y-3">
+          <SectionHeading icon={Trophy} title="Largest projects" />
+          <div className="rounded-xl border bg-card p-5 shadow-sm"><TopProjects projects={projects} verticals={verticals} /></div>
+        </section>
       </div>
 
-      <section id="years" className="scroll-mt-40 space-y-3">
-        <SectionHeading icon={CalendarRange} title="Year on year" hint="By financial year of commencement (April–March)." />
+      <section className="space-y-3">
+        <SectionHeading icon={CalendarRange} title="Year on year" hint="By the financial year in which work began (April to March)." />
         <div className="rounded-xl border bg-card p-5 shadow-sm"><YearOnYear projects={projects} /></div>
       </section>
 
-      <div id="partners" className="grid scroll-mt-40 gap-4 lg:grid-cols-2">
-        <div className="space-y-3">
-          <SectionHeading icon={Building} title="Clients" hint="By total project cost. Click one to filter." />
-          <div className="rounded-xl border bg-card p-5 shadow-sm">
-            <ClientsPanel projects={projects} onSelect={(c) => setFilters({ c: filters.c === c ? undefined : c })} />
+      {/* Supporting detail stays out of the way until someone asks for it. */}
+      <section className="no-print space-y-4 border-t pt-6">
+        <Button variant="outline" onClick={() => setMore((m) => !m)} aria-expanded={more} aria-controls="more-analysis">
+          <ChevronDown className={`h-4 w-4 transition ${more ? "rotate-180" : ""}`} />{more ? "Hide detailed analysis" : "Show detailed analysis"}
+        </Button>
+        {!more && <p className="text-xs text-muted-foreground">Monthly activity, clients, partner vendors, recent updates and data quality.</p>}
+        {more && (
+          <div id="more-analysis" className="space-y-4">
+            <Panel title="Activity by month" hint={range.from ? `Projects started during ${label}.` : "By month of commencement."}>
+              <TrendChart projects={projects} range={range} />
+            </Panel>
+            <div className="grid gap-4 lg:grid-cols-3">
+              <Panel title="Clients" hint="By total project cost. Click one to filter.">
+                <ClientsPanel projects={projects} onSelect={(c) => setFilters({ c: filters.c === c ? undefined : c })} />
+              </Panel>
+              <Panel title="Partner vendors" hint="By number of projects."><VendorsPanel projects={projects} /></Panel>
+              <Panel title="Recent updates" hint="Latest changes by vertical heads."><RecentActivity projects={projects} verticals={verticals} /></Panel>
+            </div>
+            <Panel title="Data quality" hint="Share of projects with each detail filled in. Gaps here leave the figures above incomplete.">
+              <DataCompleteness projects={projects} verticals={verticals} />
+            </Panel>
           </div>
-        </div>
-        <div className="space-y-3">
-          <SectionHeading icon={Truck} title="Partner vendors" hint="By number of projects." />
-          <div className="rounded-xl border bg-card p-5 shadow-sm"><VendorsPanel projects={projects} /></div>
-        </div>
-      </div>
-
-      <section id="verticals" className="scroll-mt-40 space-y-3">
-        <SectionHeading icon={Layers} title="Verticals" hint="Open a vertical for its own page." />
-        <VerticalCards verticals={shownVerticals} projects={projects} styleFrom={verticals} />
-      </section>
-
-      <div id="attention" className="grid scroll-mt-40 gap-4 xl:grid-cols-3">
-        <div className="space-y-3 xl:col-span-2">
-          <SectionHeading icon={AlertTriangle} title="Needs attention" hint="Follow-ups worked out from dates, payments and status." />
-          <AttentionPanel attention={attention} verticals={verticals} />
-        </div>
-        <div className="space-y-3">
-          <SectionHeading icon={History} title="Recent updates" hint="Latest changes by vertical heads." />
-          <div className="rounded-xl border bg-card p-5 shadow-sm"><RecentActivity projects={projects} verticals={verticals} /></div>
-        </div>
-      </div>
-
-      <section id="quality" className="scroll-mt-40 space-y-3">
-        <SectionHeading icon={ClipboardCheck} title="Data quality" hint="Share of projects with each detail filled in. Gaps here leave the analytics above incomplete." />
-        <div className="rounded-xl border bg-card p-5 shadow-sm"><DataCompleteness projects={projects} verticals={verticals} /></div>
+        )}
       </section>
     </div>
   );

@@ -55,6 +55,8 @@ try {
       }
       console.log(`${t}: ${rows.length}`);
     }
+    // Files from before migration 006 may still hold the retired status.
+    await tx`update projects set status = 'Ongoing' where status = 'On hold'`;
   });
   console.log(existing.length ? "replaced" : "restored");
 } catch (e) {

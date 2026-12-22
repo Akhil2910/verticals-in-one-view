@@ -79,7 +79,7 @@ function Report() {
 
         <Section n={1} title="Summary">
           <div className="grid grid-cols-2 gap-px overflow-hidden rounded-md border bg-border sm:grid-cols-4">
-            <Figure k="Projects / programmes" v={String(t.count)} sub={`${t.ongoing} ongoing · ${t.completed} completed · ${t.onHold} on hold`} />
+            <Figure k="Projects / programmes" v={String(t.count)} sub={`${t.ongoing} ongoing · ${t.completed} completed`} />
             <Figure k="Total project cost" v={inrCompact(t.cost)} />
             <Figure k="Amount received" v={inrCompact(t.received)} sub={`${pct(t.received, t.cost)}% of total cost`} />
             <Figure k="Yet to be received" v={inrCompact(t.pending)} sub={`Expenditure ${inrCompact(t.expenditure)}`} />
@@ -95,7 +95,6 @@ function Report() {
                   <th className={`${th} text-right`}>Projects</th>
                   <th className={`${th} text-right`}>Ongoing</th>
                   <th className={`${th} text-right`}>Completed</th>
-                  <th className={`${th} text-right`}>On hold</th>
                   <th className={`${th} text-right`}>Total cost<Unit /></th>
                   <th className={`${th} text-right`}>Received<Unit /></th>
                   <th className={`${th} text-right`}>Yet to receive<Unit /></th>
@@ -110,7 +109,6 @@ function Report() {
                       <td className={`${td} text-right`}>{vt.count}</td>
                       <td className={`${td} text-right`}>{vt.ongoing}</td>
                       <td className={`${td} text-right`}>{vt.completed}</td>
-                      <td className={`${td} text-right`}>{vt.onHold}</td>
                       <td className={`${td} whitespace-nowrap text-right`}>{inCrores(vt.cost)}</td>
                       <td className={`${td} whitespace-nowrap text-right`}>{inCrores(vt.received)}</td>
                       <td className={`${td} whitespace-nowrap text-right`}>{inCrores(vt.pending)}</td>
@@ -124,7 +122,6 @@ function Report() {
                   <td className="px-1 py-1.5 text-right">{t.count}</td>
                   <td className="px-1 py-1.5 text-right">{t.ongoing}</td>
                   <td className="px-1 py-1.5 text-right">{t.completed}</td>
-                  <td className="px-1 py-1.5 text-right">{t.onHold}</td>
                   <td className="whitespace-nowrap px-1 py-1.5 text-right">{inCrores(t.cost)}</td>
                   <td className="whitespace-nowrap px-1 py-1.5 text-right">{inCrores(t.received)}</td>
                   <td className="whitespace-nowrap px-1 py-1.5 text-right">{inCrores(t.pending)}</td>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Building, CalendarRange, Layers, Search, SlidersHorizontal, X } from "lucide-react";
+import { Building, CalendarRange, Layers, Search, X } from "lucide-react";
 import { activeFilterCount, period, PRESETS, type DashboardFilters, type Preset } from "@/lib/filters";
 import type { Project, Vertical } from "@/lib/data";
 import { STATUSES } from "./projects";
@@ -109,7 +109,6 @@ export function FilterBar({
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Status">
-        <SlidersHorizontal className="mr-1 h-3.5 w-3.5 text-muted-foreground" />
         <StatusChip label="All statuses" n={counts.length} active={!filters.status} onClick={() => onChange({ status: undefined })} />
         {STATUSES.map((s) => (
           <StatusChip key={s} label={s} n={counts.filter((p) => p.status === s).length} active={filters.status === s} onClick={() => onChange({ status: filters.status === s ? undefined : s })} />

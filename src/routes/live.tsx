@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
-import { ArrowRight, Maximize, Minimize } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowRight, ChevronLeft, ChevronRight, Maximize, Minimize } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { AGREEMENT_PHOTOS, EVENT_PHOTOS, type Picture } from "@/lib/live-photos";
 import { getLive, type Live, type LivePicture } from "@/lib/live.functions";
@@ -47,60 +47,58 @@ function LivePage() {
   return (
     <div className="min-h-screen bg-background">
       <header className="bg-gradient-to-br from-sidebar via-primary to-brand text-white">
-        <div className={`${wrap} flex items-center justify-between gap-4 pt-6`}>
-          <div className="rounded-lg bg-card px-4 py-2"><img src="/nium-logo.png" alt="National Institute of Urban Management" width={433} height={116} className="h-auto w-44 sm:w-56" /></div>
+        <div className={`${wrap} flex items-center justify-between gap-4 pt-5`}>
+          <div className="rounded-lg bg-card px-3 py-1.5"><img src="/nium-logo.png" alt="National Institute of Urban Management" width={433} height={116} className="h-auto w-36 sm:w-44" /></div>
           <div className="flex items-center gap-3">
             <LiveBadge at={dataUpdatedAt} stale={isError} />
             <FullScreen />
           </div>
         </div>
-        <div className={`${wrap} pb-12 pt-12 sm:pb-16 sm:pt-16`}>
-          <h1 className="max-w-4xl text-balance font-serif text-4xl font-bold leading-tight tracking-tight sm:text-6xl">NIUM at work</h1>
-          <p className="mt-4 max-w-2xl text-lg text-white/80">The work of the National Institute of Urban Management, updated as it happens.</p>
-          <dl className="mt-12 grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-white/20 md:grid-cols-3 xl:grid-cols-6">
+        <div className={`${wrap} pb-7 pt-6 sm:pt-7`}>
+          <h1 className="max-w-4xl text-balance font-serif text-3xl font-bold leading-tight tracking-tight sm:text-4xl">NIUM at work</h1>
+          <p className="mt-1 max-w-2xl text-white/80">The work of the National Institute of Urban Management, updated as it happens.</p>
+          <dl className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-white/20 sm:grid-cols-3 lg:grid-cols-6">
             {figures.map((f) => (
-              <Link key={f.label} to="/app/dashboard" search={f.search ?? {}} className="group flex flex-col-reverse justify-end bg-primary p-5 outline-none transition hover:bg-sidebar-accent focus-visible:bg-sidebar-accent sm:p-6">
-                <dt className="mt-2 flex items-center gap-1 text-sm text-white/75 group-hover:text-white">{f.label}<ArrowRight className="h-3.5 w-3.5 opacity-0 transition group-hover:opacity-100" /></dt>
-                <dd className="font-serif text-4xl font-bold tabular-nums sm:text-5xl">{n(f.value)}</dd>
+              <Link key={f.label} to="/app/dashboard" search={f.search ?? {}} className="group flex flex-col-reverse justify-end bg-primary px-5 py-4 outline-none transition hover:bg-sidebar-accent focus-visible:bg-sidebar-accent">
+                <dt className="mt-1 flex items-center gap-1 text-sm text-white/75 group-hover:text-white">{f.label}<ArrowRight className="h-3.5 w-3.5 opacity-0 transition group-hover:opacity-100" /></dt>
+                <dd className="font-serif text-3xl font-bold tabular-nums sm:text-4xl">{n(f.value)}</dd>
               </Link>
             ))}
           </dl>
         </div>
       </header>
 
-      <main className="space-y-16 py-14 sm:space-y-20">
+      <main className="space-y-9 py-8">
         {active.length > 0 && (
-          <Section title="Our verticals" text="Projects in each of our verticals.">
-            <ul className={`grid gap-4 sm:grid-cols-2 ${active.length % 4 && active.length % 3 === 0 ? "lg:grid-cols-3" : "xl:grid-cols-4"}`}>
+          <Section title="Our verticals">
+            <ul className="grid gap-3 sm:grid-cols-[repeat(auto-fit,minmax(15rem,1fr))]">
               {active.map((v) => <VerticalCard key={v.id} v={v} all={data.verticals} />)}
             </ul>
           </Section>
         )}
 
-        <Section title="MoUs and agreements" text="Signing ceremonies and exchanges.">
-          <Gallery pictures={[...uploaded(data.mous), ...AGREEMENT_PHOTOS]} />
+        <Section title="Our partners">
+          <ul className={logoGrid}>{partners.map((p) => <PartnerCard key={p.logo} p={p} />)}</ul>
         </Section>
 
-        <Section title="In pictures" text="Workshops, trainings, meetings and visits.">
-          <Gallery pictures={[...uploaded(data.photos), ...EVENT_PHOTOS]} flowing />
-        </Section>
-
-        <Section title="Our partners" text="Institutions we work with.">
-          <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-            {partners.map((p) => <PartnerCard key={p.logo} p={p} />)}
-          </ul>
-        </Section>
-
-        <Section title="Our clients" text="Organisations we have worked for.">
-          <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5">
+        <Section title="Our clients">
+          <ul className={logoGrid}>
             {CLIENTS.map((c) => <ClientCard key={c.name} c={c} />)}
             {logos(data.clientLogos).map((p) => <PartnerCard key={p.logo} p={p} />)}
           </ul>
         </Section>
+
+        <Section title="MoUs and agreements">
+          <Gallery pictures={[...uploaded(data.mous), ...AGREEMENT_PHOTOS]} label="MoU photos" />
+        </Section>
+
+        <Section title="In pictures">
+          <Gallery pictures={[...uploaded(data.photos), ...EVENT_PHOTOS]} label="Event photos" />
+        </Section>
       </main>
 
       <footer className="border-t bg-card">
-        <div className={`${wrap} flex flex-wrap items-center justify-between gap-3 py-6 text-sm text-muted-foreground`}>
+        <div className={`${wrap} flex flex-wrap items-center justify-between gap-3 py-4 text-sm text-muted-foreground`}>
           <span>National Institute of Urban Management</span>
           <Link to="/app/dashboard" className="inline-flex items-center gap-1 font-medium text-primary hover:underline">Open the portal<ArrowRight className="h-4 w-4" /></Link>
         </div>
@@ -109,11 +107,15 @@ function LivePage() {
   );
 }
 
-function Section({ title, text, children }: { title: string; text: string; children: React.ReactNode }) {
+/** As many small tiles per row as fit, so all the logos take one or two rows. */
+const logoGrid = "grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-2.5";
+const logoTile = "flex flex-col items-center rounded-lg border bg-white px-2 py-2.5 text-center shadow-sm";
+const logoName = "my-auto pt-1.5 text-xs font-medium leading-tight";
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className={wrap}>
-      <h2 className="font-serif text-3xl font-bold tracking-tight text-primary">{title}</h2>
-      <p className="mb-6 mt-1 text-muted-foreground">{text}</p>
+      <h2 className="mb-3 font-serif text-xl font-bold tracking-tight text-primary">{title}</h2>
       {children}
     </section>
   );
@@ -153,14 +155,13 @@ function VerticalCard({ v, all }: { v: Live["verticals"][number]; all: Live["ver
   const { color, Icon } = verticalStyle(v, all);
   return (
     <li>
-      <Link to="/app/verticals/$id" params={{ id: v.id }} style={{ "--vc": color } as React.CSSProperties} className="group flex h-full flex-col rounded-xl border bg-card p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-        <div className="flex items-start justify-between">
-          <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-[color-mix(in_oklch,var(--vc)_14%,transparent)] text-[var(--vc)]"><Icon className="h-5 w-5" /></span>
-          <ArrowRight className="h-4 w-4 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-[var(--vc)]" />
-        </div>
-        <div className="mt-5 font-serif text-4xl font-bold tabular-nums">{n(v.projects)}</div>
-        <h3 className="mt-1 font-serif text-lg font-semibold leading-snug">{v.name}</h3>
-        {v.completed > 0 && <p className="mt-1 text-sm text-muted-foreground">{n(v.completed)} completed</p>}
+      <Link to="/app/verticals/$id" params={{ id: v.id }} style={{ "--vc": color } as React.CSSProperties} className="group flex h-full items-center gap-3 rounded-xl border bg-card px-4 py-3 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[color-mix(in_oklch,var(--vc)_14%,transparent)] text-[var(--vc)]"><Icon className="h-5 w-5" /></span>
+        <span className="min-w-0 flex-1">
+          <h3 className="font-serif font-semibold leading-snug">{v.name}</h3>
+          {v.completed > 0 && <p className="text-xs text-muted-foreground">{n(v.completed)} completed</p>}
+        </span>
+        <span className="font-serif text-3xl font-bold tabular-nums">{n(v.projects)}</span>
       </Link>
     </li>
   );
@@ -168,28 +169,43 @@ function VerticalCard({ v, all }: { v: Live["verticals"][number]; all: Live["ver
 
 const uploaded = (list: LivePicture[]): Picture[] => list.map((p) => ({ src: `/api/records/${p.id}`, title: p.title, date: p.date }));
 
-/** `flowing` keeps each picture's own shape, for sets that mix wide photos with tall sheets. */
-function Gallery({ pictures, flowing }: { pictures: Picture[]; flowing?: boolean }) {
+/** One row of pictures that slides sideways, each in its own shape at the same height. */
+function Gallery({ pictures, label }: { pictures: Picture[]; label: string }) {
   const [open, setOpen] = useState<Picture | null>(null);
   const [failed, setFailed] = useState<string[]>([]);
+  const row = useRef<HTMLUListElement>(null);
+  const [more, setMore] = useState({ left: false, right: false });
+  const measure = () => {
+    const el = row.current;
+    if (el) setMore({ left: el.scrollLeft > 4, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4 });
+  };
+  useEffect(() => {
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, []);
+  const slide = (by: 1 | -1) => row.current?.scrollBy({ left: by * row.current.clientWidth * 0.8, behavior: "smooth" });
+  const arrow = "absolute top-20 z-10 hidden rounded-full border bg-card p-2 text-primary shadow-md transition hover:bg-muted sm:block";
   const date = (d?: string | null) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }) : null);
   return (
     <>
-      <ul className={flowing ? "columns-1 gap-4 sm:columns-2 lg:columns-3 xl:columns-4" : "grid gap-4 sm:grid-cols-2 lg:grid-cols-3"}>
-        {pictures.filter((p) => !failed.includes(p.src)).map((p) => (
-          <li key={p.src} className={flowing ? "mb-4 break-inside-avoid" : ""}>
-            <button type="button" onClick={() => setOpen(p)} className="group block h-full w-full overflow-hidden rounded-xl border bg-card text-left shadow-sm transition hover:shadow-md">
-              <span className={`block overflow-hidden bg-muted ${flowing ? "" : "aspect-[3/2]"}`}>
-                <img src={p.src} alt="" loading="lazy" onError={() => setFailed((f) => [...f, p.src])} className={`w-full transition duration-300 group-hover:scale-[1.03] ${flowing ? "min-h-24" : "h-full object-cover object-top"}`} />
-              </span>
-              <span className="block p-4">
-                <span className="line-clamp-3 font-serif font-semibold">{p.title}</span>
-                {p.date && <span className="mt-0.5 block text-sm text-muted-foreground">{date(p.date)}</span>}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
+      <div className="relative">
+        {more.left && <button type="button" onClick={() => slide(-1)} aria-label="Earlier pictures" className={`${arrow} -left-4`}><ChevronLeft className="h-5 w-5" /></button>}
+        {more.right && <button type="button" onClick={() => slide(1)} aria-label="More pictures" className={`${arrow} -right-4`}><ChevronRight className="h-5 w-5" /></button>}
+        <ul ref={row} onScroll={measure} aria-label={label} className="flex snap-x gap-3 overflow-x-auto pb-2 [scrollbar-width:thin]">
+          {pictures.filter((p) => !failed.includes(p.src)).map((p) => (
+            <li key={p.src} className="shrink-0 snap-start">
+              <button type="button" onClick={() => setOpen(p)} title={p.title} className="group block overflow-hidden rounded-lg border bg-card text-left shadow-sm transition hover:shadow-md">
+                <img src={p.src} alt="" loading="lazy" onLoad={measure} onError={() => setFailed((f) => [...f, p.src])} className="h-48 w-auto min-w-36 max-w-[80vw] bg-muted object-cover object-top transition group-hover:brightness-105" />
+                {/* Zero width of its own, so the caption wraps to the picture's width. */}
+                <span className="block w-0 min-w-full px-3 py-2">
+                  <span className="line-clamp-2 min-h-[2lh] text-xs font-medium leading-snug">{p.title}</span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
       <Dialog open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
         <DialogContent className="max-w-6xl">
           {open && (
@@ -212,14 +228,14 @@ function ClientCard({ c }: { c: (typeof CLIENTS)[number] }) {
   const cell = [[-106, 0], [-54, -90], [54, -90], [106, 0], [106 - bottom * 0.578, bottom], [-106 + bottom * 0.578, bottom]];
   const id = `cell-${x}-${y}`;
   return (
-    <li className="flex flex-col items-center rounded-xl border bg-white p-4 text-center shadow-sm">
+    <li className={logoTile}>
       {!failed && (
-        <svg viewBox={`${x - 106} ${y - 90} 212 180`} className="h-32 w-full" aria-hidden>
+        <svg viewBox={`${x - 106} ${y - 90} 212 180`} className="h-14 w-full" aria-hidden>
           <clipPath id={id}><polygon points={cell.map(([dx, dy]) => `${x + dx!},${y + dy!}`).join(" ")} /></clipPath>
           <image href={CLIENTS_PICTURE.src} width={CLIENTS_PICTURE.width} height={CLIENTS_PICTURE.height} clipPath={`url(#${id})`} onError={() => setFailed(true)} />
         </svg>
       )}
-      <span className="my-auto pt-3 text-sm font-medium">{c.name}</span>
+      <span className={logoName}>{c.name}</span>
     </li>
   );
 }
@@ -227,9 +243,9 @@ function ClientCard({ c }: { c: (typeof CLIENTS)[number] }) {
 function PartnerCard({ p }: { p: Partner }) {
   const [failed, setFailed] = useState(false);
   return (
-    <li className="flex flex-col items-center rounded-xl border bg-white p-4 text-center shadow-sm">
-      {!failed && <img src={p.logo} alt="" loading="lazy" onError={() => setFailed(true)} className={`h-20 w-full object-contain ${p.dark ? "rounded-md bg-primary p-2" : ""}`} />}
-      <span className="my-auto pt-3 text-sm font-medium">{p.name}</span>
+    <li className={logoTile}>
+      {!failed && <img src={p.logo} alt="" loading="lazy" onError={() => setFailed(true)} className={`h-14 w-full object-contain ${p.dark ? "rounded bg-primary p-1" : ""}`} />}
+      <span className={logoName}>{p.name}</span>
     </li>
   );
 }

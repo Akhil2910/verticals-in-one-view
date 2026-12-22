@@ -35,7 +35,7 @@ export function docIcon(f: { file_name: string; mime_type: string }) {
   const e = ext(f.file_name);
   if (e === "pdf") return { Icon: FileText, cls: "bg-destructive/10 text-destructive" };
   if (["xls", "xlsx", "csv"].includes(e)) return { Icon: FileSpreadsheet, cls: "bg-received/10 text-received" };
-  if (["ppt", "pptx"].includes(e)) return { Icon: Presentation, cls: "bg-onhold/10 text-[#b5481c]" };
+  if (["ppt", "pptx"].includes(e)) return { Icon: Presentation, cls: "bg-alert/10 text-[#b5481c]" };
   if (["doc", "docx", "txt"].includes(e)) return { Icon: FileText, cls: "bg-ongoing/10 text-brand" };
   if (e === "zip") return { Icon: FileArchive, cls: "bg-muted text-muted-foreground" };
   if (f.mime_type.startsWith("image/")) return { Icon: FileImage, cls: "bg-primary/10 text-primary" };

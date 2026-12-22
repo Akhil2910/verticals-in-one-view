@@ -1,36 +1,33 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
-import { AlertTriangle, Building2, CalendarClock, Clock, Gauge, IndianRupee, MessageSquareWarning, PauseCircle, Users, type LucideIcon } from "lucide-react";
+import { AlertTriangle, CalendarClock, Clock, Gauge, IndianRupee, MessageSquareWarning, Users, type LucideIcon } from "lucide-react";
 import { verticalStyle } from "@/lib/vertical-style";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
-import { fmtDate, inr, inrCompact, pct, progressNotApplicable, yetToReceive, type Project, type Vertical } from "@/lib/data";
-import { clientKey, distinctClients, dueDate, monthLabel, monthlyTrend, totalParticipants, type Attention } from "@/lib/insights";
+import { fmtDate, inr, inrCompact, pct, yetToReceive, type Project, type Vertical } from "@/lib/data";
+import { averageProgress, clientKey, distinctClients, dueDate, monthLabel, monthlyTrend, totalParticipants, type Attention } from "@/lib/insights";
 import { FundsBar, StatusBadge } from "./projects";
 
 /** Second row of headline figures: the ones the summary panel doesn't cover. */
 export function InsightStrip({ projects, verticals, attention }: { projects: Project[]; verticals: Vertical[]; attention: Attention }) {
-  const ongoing = projects.filter((p) => p.status === "Ongoing");
-  const vName = (id: string) => verticals.find((v) => v.id === id)?.name ?? "";
-  const measured = ongoing.filter((p) => !progressNotApplicable(p, vName(p.vertical_id)));
-  const avgProgress = measured.length ? Math.round(measured.reduce((a, p) => a + Number(p.physical_progress), 0) / measured.length) : null;
+  const progress = averageProgress(projects, verticals);
   const dueOnDone = attention.duesOnCompleted.reduce((a, p) => a + yetToReceive(p), 0);
-  const reporting = new Set(projects.map((p) => p.vertical_id)).size;
+  const many = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
   const items: [string, string, string, LucideIcon, string][] = [
-    ["Participants trained", totalParticipants(projects).toLocaleString("en-IN"), "across training programmes", Users, "bg-spent/10 text-spent"],
-    ["Average progress", avgProgress === null ? "—" : `${avgProgress}%`, `of ${measured.length} ongoing project${measured.length === 1 ? "" : "s"}`, Gauge, "bg-ongoing/10 text-ongoing"],
-    ["Due on completed work", inrCompact(dueOnDone), `${attention.duesOnCompleted.length} project${attention.duesOnCompleted.length === 1 ? "" : "s"} awaiting payment`, IndianRupee, "bg-due/15 text-[#0b7a8e]"],
-    ["Verticals reporting", `${reporting} of ${verticals.length}`, verticals.length - reporting ? `${verticals.length - reporting} have no projects in this view` : "all verticals have projects", Building2, "bg-completed/10 text-[#0d7a53]"],
+    ["People trained", totalParticipants(projects).toLocaleString("en-IN"), "across training programmes", Users, "bg-spent/10 text-spent"],
+    ["Average progress", progress.percent === null ? "—" : `${progress.percent}%`, `of ${many(progress.projects, "ongoing project")}`, Gauge, "bg-ongoing/10 text-ongoing"],
+    ["Past the due date", String(attention.overdue.length), attention.dueSoon.length ? `${attention.dueSoon.length} more due in 60 days` : "none due in the next 60 days", CalendarClock, "bg-alert/10 text-[#b5481c]"],
+    ["Due on completed work", inrCompact(dueOnDone), `${many(attention.duesOnCompleted.length, "project")} awaiting payment`, IndianRupee, "bg-due/15 text-[#0b7a8e]"],
   ];
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       {items.map(([k, v, sub, Icon, tone]) => (
-        <div key={k} className="flex gap-3 rounded-xl border bg-card px-4 py-3 shadow-sm">
-          <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${tone}`}><Icon className="h-[18px] w-[18px]" /></span>
+        <div key={k} className="flex gap-3 rounded-xl border bg-card px-4 py-4 shadow-sm">
+          <span className={`hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg sm:flex ${tone}`}><Icon className="h-[18px] w-[18px]" /></span>
           <div className="min-w-0">
-            <div className="text-xs text-muted-foreground">{k}</div>
+            <div className="text-sm text-muted-foreground">{k}</div>
             <div className="mt-0.5 font-serif text-2xl font-semibold tabular-nums text-foreground">{v}</div>
-            <div className="text-[11px] text-muted-foreground">{sub}</div>
+            <div className="text-xs text-muted-foreground">{sub}</div>
           </div>
         </div>
       ))}
@@ -40,10 +37,9 @@ export function InsightStrip({ projects, verticals, attention }: { projects: Pro
 
 type TabKey = keyof Attention;
 const TABS: { key: TabKey; label: string; icon: typeof Clock; tone: string; empty: string }[] = [
-  { key: "overdue", label: "Overdue", icon: AlertTriangle, tone: "text-onhold", empty: "No ongoing project is past its completion date." },
+  { key: "overdue", label: "Overdue", icon: AlertTriangle, tone: "text-alert", empty: "No ongoing project is past its completion date." },
   { key: "dueSoon", label: "Due in 60 days", icon: CalendarClock, tone: "text-ongoing", empty: "Nothing is due to finish in the next 60 days." },
   { key: "duesOnCompleted", label: "Payment due", icon: IndianRupee, tone: "text-[#0b7a8e]", empty: "Every completed project has been paid in full." },
-  { key: "onHold", label: "On hold", icon: PauseCircle, tone: "text-onhold", empty: "No project is on hold." },
   { key: "withIssues", label: "Issues raised", icon: MessageSquareWarning, tone: "text-[#b5481c]", empty: "No open project reports an issue." },
   { key: "stale", label: "Not updated 30+ days", icon: Clock, tone: "text-muted-foreground", empty: "Every open project was updated in the last 30 days." },
 ];
@@ -67,8 +63,6 @@ export function AttentionPanel({ attention, verticals }: { attention: Attention;
         return <span>Updated {fmtDate(p.updated_at)}</span>;
       case "withIssues":
         return <span className="line-clamp-2 text-muted-foreground">{p.issues}</span>;
-      default:
-        return <span className="line-clamp-2 text-muted-foreground">{p.progress_notes || p.issues || "—"}</span>;
     }
   };
 
@@ -96,7 +90,7 @@ export function AttentionPanel({ attention, verticals }: { attention: Attention;
       {list.length === 0 ? (
         <p className="px-5 py-8 text-center text-sm text-muted-foreground">{current.empty}</p>
       ) : (
-        <ul className="max-h-80 divide-y overflow-y-auto">
+        <ul className="max-h-[25.5rem] divide-y overflow-y-auto">
           {list.map((p) => (
             <li key={p.id}>
               <Link to="/app/projects/$id" params={{ id: p.id }} className="grid gap-1 px-5 py-2.5 text-sm transition-colors hover:bg-muted/40 sm:grid-cols-[minmax(0,1fr)_14rem] sm:gap-4">
@@ -169,7 +163,7 @@ export function TopProjects({ projects, verticals, n = 5 }: { projects: Project[
           <Link to="/app/projects/$id" params={{ id: p.id }} className="group block">
             <div className="flex items-baseline gap-2 text-sm">
               <span className="w-4 shrink-0 text-xs text-muted-foreground">{i + 1}</span>
-              <span className="min-w-0 flex-1 truncate font-medium group-hover:text-primary group-hover:underline">{p.name}</span>
+              <span className="line-clamp-2 min-w-0 flex-1 font-medium group-hover:text-primary group-hover:underline">{p.name}</span>
               <span className="shrink-0 font-semibold tabular-nums" title={inr(p.total_cost)}>{inrCompact(p.total_cost)}</span>
             </div>
             <div className="ml-6 mt-1 flex items-center gap-2">

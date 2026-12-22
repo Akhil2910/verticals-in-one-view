@@ -1,16 +1,14 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, FolderKanban, IndianRupee, Search, type LucideIcon } from "lucide-react";
-import { verticalStyle } from "@/lib/vertical-style";
+import { ArrowDown, ArrowUp, ArrowUpDown, FolderKanban, IndianRupee, Search, type LucideIcon } from "lucide-react";
 import { fmtDate, inCrores, inr, inrCompact, pct, searchText, totalHours, totals, yetToReceive, progressNotApplicable, type Project, type Vertical } from "@/lib/data";
 
-export const STATUSES = ["Ongoing", "Completed", "On hold"] as const;
+export const STATUSES = ["Ongoing", "Completed"] as const;
 
 // One colour per status, used by badges, dots, cards and charts alike.
 export const STATUS_STYLE: Record<string, { badge: string; dot: string; text: string; color: string }> = {
   Ongoing: { badge: "bg-ongoing/10 text-foreground ring-ongoing/30", dot: "bg-ongoing", text: "text-ongoing", color: "var(--ongoing)" },
   Completed: { badge: "bg-completed/10 text-foreground ring-completed/35", dot: "bg-completed", text: "text-completed", color: "var(--completed)" },
-  "On hold": { badge: "bg-onhold/10 text-foreground ring-onhold/30", dot: "bg-onhold", text: "text-onhold", color: "var(--onhold)" },
 };
 
 export function StatusBadge({ s }: { s: string }) {
@@ -66,7 +64,6 @@ export function Stats({ projects }: { projects: Project[] }) {
   const statusRows = [
     ["Ongoing", t.ongoing],
     ["Completed", t.completed],
-    ["On hold", t.onHold],
   ] as const;
   return (
     <section className="print-break grid overflow-hidden rounded-xl border bg-card shadow-sm lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
@@ -77,7 +74,7 @@ export function Stats({ projects }: { projects: Project[] }) {
         </div>
         <div className="mt-2 flex items-end gap-6">
           <div className="font-serif text-5xl font-semibold leading-none text-primary tabular-nums">{t.count}</div>
-          <dl className="grid flex-1 grid-cols-3 gap-3">
+          <dl className="grid flex-1 grid-cols-2 gap-3">
             {statusRows.map(([label, n]) => (
               <div key={label}>
                 <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -119,53 +116,6 @@ function Money({ label, value, dot }: { label: string; value: number; dot: strin
     <div>
       <dt className="flex items-center gap-1.5 text-xs text-muted-foreground"><span className={`h-2 w-2 rounded-full ${dot}`} />{label}</dt>
       <dd className="mt-0.5 font-semibold tabular-nums" title={inr(value)}>{inrCompact(value)}</dd>
-    </div>
-  );
-}
-
-/** One card per vertical: what it has, how far along, how much money has come in. */
-export function VerticalCards({ verticals, projects, styleFrom }: { verticals: Vertical[]; projects: Project[]; /** Full list, so colours stay put when `verticals` is filtered. */ styleFrom?: Vertical[] }) {
-  return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      {verticals.map((v) => {
-        const t = totals(projects.filter((p) => p.vertical_id === v.id));
-        const { color, Icon } = verticalStyle(v, styleFrom ?? verticals);
-        return (
-          <Link
-            key={v.id}
-            to="/app/verticals/$id"
-            params={{ id: v.id }}
-            style={{ "--vc": color } as React.CSSProperties}
-            className="group relative flex flex-col overflow-hidden rounded-xl border bg-card p-4 pt-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
-          >
-            <span className="absolute inset-x-0 top-0 h-1 bg-[var(--vc)]" />
-            <div className="flex items-start gap-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[color-mix(in_oklch,var(--vc)_14%,transparent)] text-[var(--vc)]"><Icon className="h-[18px] w-[18px]" /></span>
-              <h3 className="min-w-0 flex-1 font-serif text-base font-semibold leading-snug">{v.name}</h3>
-              <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-[var(--vc)]" />
-            </div>
-            <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-              <span className="font-medium text-foreground">{t.count} project{t.count === 1 ? "" : "s"}</span>
-              {t.ongoing > 0 && <span>{t.ongoing} ongoing</span>}
-              {t.completed > 0 && <span>{t.completed} completed</span>}
-              {t.onHold > 0 && <span className="inline-flex items-center gap-1 text-foreground"><span className="h-1.5 w-1.5 rounded-full bg-onhold" />{t.onHold} on hold</span>}
-            </div>
-            <div className="mt-auto pt-4">
-              {t.count === 0 ? (
-                <div className="text-xs text-muted-foreground">No projects recorded yet</div>
-              ) : (
-                <>
-                  <div className="flex items-baseline justify-between text-xs">
-                    <span className="font-semibold tabular-nums text-foreground" title={inr(t.cost)}>{inrCompact(t.cost)}</span>
-                    <span className="text-muted-foreground">{pct(t.received, t.cost)}% received</span>
-                  </div>
-                  <FundsBar received={t.received} pending={t.pending} className="mt-1.5 h-1.5" />
-                </>
-              )}
-            </div>
-          </Link>
-        );
-      })}
     </div>
   );
 }

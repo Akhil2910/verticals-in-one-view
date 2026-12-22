@@ -73,13 +73,12 @@ export const totals = (ps: Project[]) =>
       count: a.count + 1,
       ongoing: a.ongoing + (p.status === "Ongoing" ? 1 : 0),
       completed: a.completed + (p.status === "Completed" ? 1 : 0),
-      onHold: a.onHold + (p.status === "On hold" ? 1 : 0),
       cost: a.cost + Number(p.total_cost),
       received: a.received + Number(p.amount_received),
       pending: a.pending + yetToReceive(p),
       expenditure: a.expenditure + Number(p.expenditure),
     }),
-    { count: 0, ongoing: 0, completed: 0, onHold: 0, cost: 0, received: 0, pending: 0, expenditure: 0 },
+    { count: 0, ongoing: 0, completed: 0, cost: 0, received: 0, pending: 0, expenditure: 0 },
   );
 
 /** Everything a search box should match: name, head, team, client and partner vendors. */

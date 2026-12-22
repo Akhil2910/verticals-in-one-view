@@ -31,7 +31,7 @@ export function parseFilters(search: Record<string, unknown>): DashboardFilters 
   const fy = !p && typeof search["fy"] === "string" && /^\d{4}-\d{2}$/.test(search["fy"]) ? search["fy"] : undefined;
   return {
     v: str(search["v"]),
-    status: ["Ongoing", "Completed", "On hold"].includes(search["status"] as string) ? (search["status"] as string) : undefined,
+    status: ["Ongoing", "Completed"].includes(search["status"] as string) ? (search["status"] as string) : undefined,
     c: str(search["c"]),
     p,
     fy,

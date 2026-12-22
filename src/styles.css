@@ -46,7 +46,7 @@
   --color-brand: var(--brand);
   --color-ongoing: var(--ongoing);
   --color-completed: var(--completed);
-  --color-onhold: var(--onhold);
+  --color-alert: var(--alert);
   --color-received: var(--received);
   --color-due: var(--due);
   --color-spent: var(--spent);
@@ -97,7 +97,7 @@
      checked with the dataviz skill's validate_palette.js). Text never uses them - only marks, dots and icons. */
   --ongoing: #2a78d6;
   --completed: #1baf7a;
-  --onhold: #eb6834;
+  --alert: #eb6834;
   --received: #008300;
   --due: #0e9fb8;
   --spent: #6250d6;

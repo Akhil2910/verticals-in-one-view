@@ -1,5 +1,5 @@
 // Derived figures for the dashboard. Pure functions of the project list, so they're easy to test.
-import { yetToReceive, type Project } from "./data";
+import { progressNotApplicable, yetToReceive, type Project, type Vertical } from "./data";
 
 const DAY = 86_400_000;
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -10,7 +10,6 @@ export const dueDate = (p: Pick<Project, "expected_completion" | "end_date">) =>
 export type Attention = {
   overdue: Project[];
   duesOnCompleted: Project[];
-  onHold: Project[];
   withIssues: Project[];
   stale: Project[];
   dueSoon: Project[];
@@ -26,7 +25,6 @@ export function attention(projects: Project[], today = new Date(), staleDays = 3
   return {
     overdue: open.filter((p) => p.status === "Ongoing" && dueDate(p) && dueDate(p)! < t).sort(byDue),
     duesOnCompleted: projects.filter((p) => p.status === "Completed" && yetToReceive(p) > 0).sort((a, b) => yetToReceive(b) - yetToReceive(a)),
-    onHold: projects.filter((p) => p.status === "On hold"),
     withIssues: open.filter((p) => isMeaningful(p.issues)),
     stale: open.filter((p) => p.updated_at < staleBefore).sort((a, b) => a.updated_at.localeCompare(b.updated_at)),
     dueSoon: open.filter((p) => p.status === "Ongoing" && dueDate(p) && dueDate(p)! >= t && dueDate(p)! <= soon).sort(byDue),
@@ -98,6 +96,13 @@ export function distinctClients(projects: Pick<Project, "client_name">[]) {
 export const clientKey = (s: string | null | undefined) => (s ?? "").trim().replace(/\s+/g, " ").toLowerCase();
 
 export const totalParticipants = (projects: Project[]) => projects.reduce((a, p) => a + (p.participants ?? 0), 0);
+
+/** Mean physical progress of ongoing work, leaving out projects where progress doesn't apply. */
+export function averageProgress(projects: Project[], verticals: Pick<Vertical, "id" | "name">[]) {
+  const measured = projects.filter((p) => p.status === "Ongoing" && !progressNotApplicable(p, verticals.find((v) => v.id === p.vertical_id)?.name ?? ""));
+  const sum = measured.reduce((a, p) => a + Number(p.physical_progress), 0);
+  return { percent: measured.length ? Math.round(sum / measured.length) : null, projects: measured.length };
+}
 
 /** Projects started and their total cost per financial year (by commencement date), oldest first. */
 export function byFinancialYear(projects: Project[]) {
