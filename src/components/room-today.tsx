@@ -6,13 +6,14 @@ import { fmtSlot, indiaNow, isClosedDay } from "@/lib/room";
 import { bookingsQuery } from "@/lib/room.functions";
 
 /** One strip for the dashboards: what the conference room is booked for today. */
-export function RoomToday() {
+export function RoomToday({ quiet = false }: { /** Show nothing when no event is left today. */ quiet?: boolean }) {
   const now = indiaNow();
   const { data } = useQuery(bookingsQuery(now.date));
   if (!data) return null;
   const left = data.filter((b) => b.end_min > now.min);
+  if (quiet && left.length === 0) return null;
   return (
-    <section className="no-print flex flex-wrap items-center gap-x-5 gap-y-3 rounded-xl border bg-card px-5 py-3.5 shadow-sm">
+    <section className="no-print flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border bg-card px-4 py-2 shadow-sm">
       <h2 className="flex items-center gap-2 font-serif font-semibold"><CalendarClock className="h-4 w-4 text-brand" />Conference room today</h2>
       {left.length === 0 ? (
         <p className="text-sm text-muted-foreground">{isClosedDay(now.date) ? "Closed on Sundays." : data.length ? "No more events today." : "No events booked."}</p>

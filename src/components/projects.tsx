@@ -69,13 +69,13 @@ export function Stats({ projects, base = {} }: { projects: Project[]; base?: Pro
   ] as const;
   return (
     <section className="print-break grid overflow-hidden rounded-xl border bg-card shadow-sm lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-      <div className="border-b p-5 lg:border-b-0 lg:border-r">
+      <div className="border-b px-4 py-3.5 lg:border-b-0 lg:border-r">
         <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
           <span className="flex h-6 w-6 items-center justify-center rounded-md bg-primary/10 text-primary"><FolderKanban className="h-3.5 w-3.5" /></span>
           Projects &amp; programmes
         </div>
         <div className="mt-2 flex items-end gap-6">
-          <Drill view={base} on={t.count > 0} className="font-serif text-5xl font-semibold leading-none text-primary tabular-nums">{t.count}</Drill>
+          <Drill view={base} on={t.count > 0} className="font-serif text-4xl font-semibold leading-none text-primary tabular-nums">{t.count}</Drill>
           <dl className="grid flex-1 grid-cols-2 gap-3">
             {statusRows.map(([label, n]) => (
               <Drill key={label} view={{ ...base, status: label }} on={n > 0} className="-m-1.5 p-1.5">
@@ -88,12 +88,12 @@ export function Stats({ projects, base = {} }: { projects: Project[]; base?: Pro
             ))}
           </dl>
         </div>
-        <div className="mt-4 flex h-2 overflow-hidden rounded-full bg-muted">
+        <div className="mt-3 flex h-2 overflow-hidden rounded-full bg-muted">
           {statusRows.map(([label, n]) => <div key={label} className={STATUS_STYLE[label]!.dot} style={{ width: `${pct(n, t.count)}%` }} />)}
         </div>
       </div>
 
-      <div className="p-5">
+      <div className="px-4 py-3.5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             <span className="flex h-6 w-6 items-center justify-center rounded-md bg-due/15 text-[#0b7a8e]"><IndianRupee className="h-3.5 w-3.5" /></span>
@@ -101,9 +101,9 @@ export function Stats({ projects, base = {} }: { projects: Project[]; base?: Pro
           </div>
           <div className="text-xs text-muted-foreground">{pct(t.received, t.cost)}% received</div>
         </div>
-        <Drill view={{ ...base, show: "costed" }} on={t.cost > 0} label={`${inr(t.cost)}: see the projects`} className="mt-2 w-fit font-serif text-4xl font-semibold leading-none text-primary tabular-nums">{inrCompact(t.cost)}</Drill>
-        <FundsBar received={t.received} pending={t.pending} className="mt-4 h-2.5" />
-        <dl className="mt-4 grid grid-cols-3 gap-3 text-sm">
+        <Drill view={{ ...base, show: "costed" }} on={t.cost > 0} label={`${inr(t.cost)}: see the projects`} className="mt-2 w-fit font-serif text-3xl font-semibold leading-none text-primary tabular-nums">{inrCompact(t.cost)}</Drill>
+        <FundsBar received={t.received} pending={t.pending} className="mt-3 h-2" />
+        <dl className="mt-3 grid grid-cols-3 gap-3 text-sm">
           <Money label="Received" value={t.received} dot="bg-received" view={{ ...base, show: "received" }} />
           <Money label="Yet to receive" value={t.pending} dot="bg-due" view={{ ...base, show: "due" }} />
           <Money label="Expenditure" value={t.expenditure} dot="bg-spent" view={{ ...base, show: "spent" }} />

@@ -144,7 +144,7 @@ function AppLayout() {
         <div className="text-right text-xs text-white/70">{new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</div>
       </div>
 
-      <main className="px-4 py-8 sm:px-8 print:p-0">
+      <main className="px-4 py-6 sm:px-8 print:p-0">
         <Outlet />
       </main>
     </div>

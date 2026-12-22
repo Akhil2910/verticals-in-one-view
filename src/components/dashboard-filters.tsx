@@ -41,9 +41,8 @@ export function FilterBar({
   const active = activeFilterCount(filters);
 
   return (
-    <div className="no-print space-y-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-52 flex-1 sm:max-w-xs">
+    <div className="no-print flex flex-wrap items-center gap-2">
+        <div className="relative min-w-44 flex-1 sm:max-w-60">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search projects, clients, vendors…" className={`${selectCls} w-full`} aria-label="Search projects" />
         </div>
@@ -84,14 +83,14 @@ export function FilterBar({
         )}
 
         <Picker icon={Layers} label="Vertical">
-          <select className={selectCls} value={filters.v ?? ""} onChange={(e) => onChange({ v: e.target.value || undefined })} aria-label="Vertical">
+          <select className={`${selectCls} max-w-44`} value={filters.v ?? ""} onChange={(e) => onChange({ v: e.target.value || undefined })} aria-label="Vertical">
             <option value="">All verticals</option>
             {verticals.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
           </select>
         </Picker>
 
         <Picker icon={Building} label="Client">
-          <select className={selectCls} value={filters.c ?? ""} onChange={(e) => onChange({ c: e.target.value || undefined })} aria-label="Client" disabled={clients.length === 0} title={clients.length ? undefined : "No clients recorded yet"}>
+          <select className={`${selectCls} max-w-40`} value={filters.c ?? ""} onChange={(e) => onChange({ c: e.target.value || undefined })} aria-label="Client" disabled={clients.length === 0} title={clients.length ? undefined : "No clients recorded yet"}>
             <option value="">{clients.length ? "All clients" : "No clients yet"}</option>
             {clients.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
@@ -106,10 +105,9 @@ export function FilterBar({
             <X className="h-4 w-4" />Clear {active} filter{active === 1 ? "" : "s"}
           </button>
         )}
-      </div>
 
-      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Status">
-        <StatusChip label="All statuses" n={counts.length} active={!filters.status} onClick={() => onChange({ status: undefined })} />
+      <div className="flex flex-wrap items-center gap-1.5 xl:ml-auto" role="group" aria-label="Status">
+        <StatusChip label="All" n={counts.length} active={!filters.status} onClick={() => onChange({ status: undefined })} />
         {STATUSES.map((s) => (
           <StatusChip key={s} label={s} n={counts.filter((p) => p.status === s).length} active={filters.status === s} onClick={() => onChange({ status: filters.status === s ? undefined : s })} />
         ))}

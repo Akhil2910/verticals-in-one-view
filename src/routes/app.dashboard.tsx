@@ -1,11 +1,11 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { CalendarRange, ChevronDown, FileText, Layers, List, Plus, Trophy, type LucideIcon } from "lucide-react";
-import { PageHeader, Stats } from "@/components/projects";
+import { ChevronDown, FileText, Plus } from "lucide-react";
+import { Stats } from "@/components/projects";
 import { YearOnYear } from "@/components/analytics";
 import { FilterBar } from "@/components/dashboard-filters";
-import { ClientsPanel, InsightStrip, KeyPoints, Panel, PendingPanel, RecentActivity, SizePanel, TopProjects, TrendChart, VendorsPanel } from "@/components/insights";
+import { ClientsPanel, InsightStrip, KeyPoints, Panel, RecentActivity, SizePanel, TopProjects, TrendChart, VendorsPanel } from "@/components/insights";
 import { RoomToday } from "@/components/room-today";
 import { VerticalPerformance } from "@/components/vertical-performance";
 import { Button } from "@/components/ui/button";
@@ -44,87 +44,62 @@ function Dashboard() {
   const label = periodLabel(filters);
 
   return (
-    <div className="space-y-8">
-      <PageHeader
-        eyebrow={scope}
-        title="Institute overview"
-        description={label === "All time" ? "Every project and programme across NIUM, in one view." : <>Activity during <span className="font-semibold text-foreground">{label}</span>: projects running at any point in this period.</>}
-      >
-        <Button asChild variant="outline" className="h-9">
-          <Link to="/app/projects"><List className="h-4 w-4" />All projects</Link>
-        </Button>
-        <Button asChild variant="outline" className="h-9">
-          <Link to="/app/report" search={{ v: filters.v, status: filters.status }}><FileText className="h-4 w-4" />Report for this view</Link>
-        </Button>
-        {me.role === "admin" && (
-          <Button asChild className="h-9">
-            <Link to="/app/projects/new" search={{ v: filters.v }}><Plus className="h-4 w-4" />Add project</Link>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
+          <h1 className="text-2xl font-bold leading-tight">Institute overview</h1>
+          <p className="text-sm text-muted-foreground">{scope}{label !== "All time" && <> · running during <span className="font-semibold text-foreground">{label}</span></>}</p>
+        </div>
+        <div className="no-print flex flex-wrap gap-2">
+          <Button asChild variant="outline" size="sm">
+            <Link to="/app/report" search={{ v: filters.v, status: filters.status }}><FileText className="h-4 w-4" />Report for this view</Link>
           </Button>
-        )}
-      </PageHeader>
+          {me.role === "admin" && <Button asChild size="sm"><Link to="/app/projects/new" search={{ v: filters.v }}><Plus className="h-4 w-4" />Add project</Link></Button>}
+        </div>
+      </div>
 
       <FilterBar filters={filters} verticals={verticals} clients={clients} years={years} counts={statusCounts} onChange={setFilters} />
+      <RoomToday quiet />
 
-      <section className="space-y-4" aria-label="Headline figures">
-        <Stats projects={projects} base={filters} />
-        <InsightStrip projects={projects} verticals={verticals} attention={attention} base={filters} />
+      <section className="space-y-3" aria-label="Headline figures">
+        <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">
+          <Stats projects={projects} base={filters} />
+          <InsightStrip projects={projects} verticals={verticals} attention={attention} base={filters} />
+        </div>
         <KeyPoints projects={projects} verticals={verticals} base={filters} />
       </section>
 
-      <RoomToday />
-
-      <section className="space-y-3">
-        <SectionHeading icon={Layers} title="How each vertical is doing" hint="Click a vertical to open it." />
+      <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">
         <VerticalPerformance projects={projects} verticals={shownVerticals} styleFrom={verticals} base={filters} />
-      </section>
-
-      <div className="grid gap-6 xl:grid-cols-3">
-        <section className="min-w-0 space-y-3 xl:col-span-2">
-          <SectionHeading icon={CalendarRange} title="Year on year" hint="By the financial year in which work began (April to March)." />
-          <div className="rounded-xl border bg-card p-5 shadow-sm"><YearOnYear projects={projects} base={filters} /></div>
-          <Panel title="Projects by cost" hint="Number of projects in each cost range."><SizePanel projects={projects} verticals={verticals} base={filters} /></Panel>
-        </section>
-        <section className="min-w-0 space-y-3">
-          <SectionHeading icon={Trophy} title="Largest projects" hint="By project cost." />
-          <div className="rounded-xl border bg-card p-5 shadow-sm"><TopProjects projects={projects} verticals={verticals} /></div>
-        </section>
+        <TopProjects projects={projects} verticals={verticals} base={filters} />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Panel title="Largest amounts yet to receive" hint="Projects with the most money still to come in."><PendingPanel projects={projects} verticals={verticals} base={filters} /></Panel>
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)]">
+        <Panel title="Year on year" hint="By the financial year in which work began." className="min-w-0 md:col-span-2 xl:col-span-1"><YearOnYear projects={projects} base={filters} /></Panel>
+        <Panel title="Projects by cost" hint="Number of projects in each cost range."><SizePanel projects={projects} verticals={verticals} base={filters} /></Panel>
         <Panel title="Top clients" hint="By total project cost."><ClientsPanel projects={projects} base={filters} /></Panel>
       </div>
 
       {/* Supporting detail stays out of the way until someone asks for it. */}
-      <section className="no-print space-y-4 border-t pt-6">
-        <Button variant="outline" onClick={() => setMore((m) => !m)} aria-expanded={more} aria-controls="more-analysis">
-          <ChevronDown className={`h-4 w-4 transition ${more ? "rotate-180" : ""}`} />{more ? "Hide detailed analysis" : "Show detailed analysis"}
-        </Button>
-        {!more && <p className="text-xs text-muted-foreground">Monthly activity, partner vendors and recent updates.</p>}
+      <section className="no-print space-y-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <Button variant="outline" size="sm" onClick={() => setMore((m) => !m)} aria-expanded={more} aria-controls="more-analysis">
+            <ChevronDown className={`h-4 w-4 transition ${more ? "rotate-180" : ""}`} />{more ? "Hide detailed analysis" : "Show detailed analysis"}
+          </Button>
+          {!more && <p className="text-xs text-muted-foreground">Monthly activity, partner vendors and recent updates.</p>}
+        </div>
         {more && (
-          <div id="more-analysis" className="space-y-4">
+          <div id="more-analysis" className="space-y-3">
             <Panel title="Activity by month" hint={range.from ? `Projects started during ${label}.` : "By month of commencement."}>
               <TrendChart projects={projects} range={range} base={filters} />
             </Panel>
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className="grid gap-3 lg:grid-cols-2">
               <Panel title="Partner vendors" hint="By total cost of their projects."><VendorsPanel projects={projects} base={filters} /></Panel>
               <Panel title="Recent updates" hint="Latest changes by vertical heads."><RecentActivity projects={projects} verticals={verticals} /></Panel>
             </div>
           </div>
         )}
       </section>
-    </div>
-  );
-}
-
-function SectionHeading({ title, hint, icon: Icon }: { title: string; hint?: string; icon: LucideIcon }) {
-  return (
-    <div className="flex flex-wrap items-baseline justify-between gap-2">
-      <h2 className="flex items-center gap-2 text-xl font-semibold">
-        <span className="flex h-7 w-7 items-center justify-center self-center rounded-lg bg-primary/10 text-primary"><Icon className="h-4 w-4" /></span>
-        {title}
-      </h2>
-      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
 }

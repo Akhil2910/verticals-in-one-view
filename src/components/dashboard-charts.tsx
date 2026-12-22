@@ -129,7 +129,7 @@ export function PortfolioDonuts({
     { key: "due", label: "Yet to receive", value: t.pending, color: "var(--due)" },
   ];
   return (
-    <div className={`grid gap-4 md:grid-cols-2 ${verticals.length > 1 ? "xl:grid-cols-3" : ""}`}>
+    <div className={`grid grid-cols-1 gap-4 md:grid-cols-2 ${verticals.length > 1 ? "xl:grid-cols-3" : ""}`}>
       <ChartCard title="By status" subtitle="Click a slice to see its projects." icon={CircleDot} tone="bg-ongoing/10 text-ongoing">
         <Donut slices={status} center={String(projects.length)} centerLabel="projects" onSelect={(status) => open({ status })} />
       </ChartCard>

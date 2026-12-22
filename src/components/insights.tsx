@@ -1,4 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { CalendarClock, ChevronRight, Gauge, IndianRupee, Users, type LucideIcon } from "lucide-react";
 import { verticalStyle } from "@/lib/vertical-style";
@@ -7,7 +8,6 @@ import { fmtDate, inr, inrCompact, pct, yetToReceive, type Project, type Vertica
 import { keyPoints, SIZE_BANDS, applyView, type ProjectView } from "@/lib/drill";
 import { averageProgress, clientKey, distinctClients, monthLabel, monthlyTrend, totalParticipants, type Attention } from "@/lib/insights";
 import { Drill } from "./drill";
-import { FundsBar } from "./projects";
 
 /** Second row of headline figures: the ones the summary panel doesn't cover. */
 export function InsightStrip({ projects, verticals, attention, base = {} }: { projects: Project[]; verticals: Vertical[]; attention: Attention; base?: ProjectView }) {
@@ -16,20 +16,20 @@ export function InsightStrip({ projects, verticals, attention, base = {} }: { pr
   const many = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
   const trained = totalParticipants(projects);
   const items: [string, string, string, LucideIcon, string, string, boolean][] = [
-    ["People trained", trained.toLocaleString("en-IN"), "across training programmes", Users, "bg-spent/10 text-spent", "trained", trained > 0],
+    ["People trained", trained.toLocaleString("en-IN"), "in training programmes", Users, "bg-spent/10 text-spent", "trained", trained > 0],
     ["Average progress", progress.percent === null ? "—" : `${progress.percent}%`, `of ${many(progress.projects, "ongoing project")}`, Gauge, "bg-ongoing/10 text-ongoing", "progress", progress.projects > 0],
     ["Past the due date", String(attention.overdue.length), attention.dueSoon.length ? `${attention.dueSoon.length} more due in 60 days` : "none due in the next 60 days", CalendarClock, "bg-alert/10 text-[#b5481c]", "overdue", attention.overdue.length > 0],
-    ["Due on completed work", inrCompact(dueOnDone), `${many(attention.duesOnCompleted.length, "project")} awaiting payment`, IndianRupee, "bg-due/15 text-[#0b7a8e]", "payment-due", dueOnDone > 0],
+    ["Due on completed work", inrCompact(dueOnDone), `from ${many(attention.duesOnCompleted.length, "project")}`, IndianRupee, "bg-due/15 text-[#0b7a8e]", "payment-due", dueOnDone > 0],
   ];
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-2">
       {items.map(([k, v, sub, Icon, tone, show, on]) => (
-        <Drill key={k} view={{ ...base, show }} on={on} hover="hover:border-brand/50 hover:shadow-md" className="!flex gap-3 !rounded-xl border bg-card px-4 py-4 shadow-sm">
-          <span className={`hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg sm:flex ${tone}`}><Icon className="h-[18px] w-[18px]" /></span>
+        <Drill key={k} view={{ ...base, show }} on={on} hover="hover:border-brand/50 hover:shadow-md" className="!flex items-center gap-2.5 !rounded-xl border bg-card px-3 py-2.5 shadow-sm">
+          <span className={`hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg 2xl:flex ${tone}`}><Icon className="h-4 w-4" /></span>
           <div className="min-w-0">
-            <div className="text-sm text-muted-foreground">{k}</div>
-            <div className="mt-0.5 font-serif text-2xl font-semibold tabular-nums text-foreground">{v}</div>
-            <div className="text-xs text-muted-foreground">{sub}</div>
+            <div className="text-xs text-muted-foreground">{k}</div>
+            <div className="font-serif text-xl font-semibold leading-tight tabular-nums text-foreground">{v}</div>
+            <div className="text-[11px] leading-tight text-muted-foreground">{sub}</div>
           </div>
         </Drill>
       ))}
@@ -82,29 +82,40 @@ function MonthBars({ data, dataKey, title, base }: { base: ProjectView; data: { 
   );
 }
 
-export function TopProjects({ projects, verticals, n = 5 }: { projects: Project[]; verticals: Vertical[]; n?: number }) {
-  const top = [...projects].filter((p) => Number(p.total_cost) > 0).sort((a, b) => Number(b.total_cost) - Number(a.total_cost)).slice(0, n);
+/** The projects that matter most by money: the costliest, or those with the most still to come in. */
+export function TopProjects({ projects, verticals, base = {}, n = 7 }: { projects: Project[]; verticals: Vertical[]; base?: ProjectView; n?: number }) {
+  const [by, setBy] = useState<"cost" | "due">("cost");
+  const amount = (p: Project) => (by === "cost" ? Number(p.total_cost) : yetToReceive(p));
+  const all = projects.filter((p) => amount(p) > 0).sort((a, b) => amount(b) - amount(a));
   const vName = (id: string) => verticals.find((v) => v.id === id)?.name ?? "—";
-  if (top.length === 0) return <p className="py-8 text-center text-sm text-muted-foreground">No project costs recorded in this view.</p>;
   return (
-    <ol className="space-y-3">
-      {top.map((p, i) => (
-        <li key={p.id}>
-          <Link to="/app/projects/$id" params={{ id: p.id }} className="group block">
-            <div className="flex items-baseline gap-2 text-sm">
-              <span className="w-4 shrink-0 text-xs text-muted-foreground">{i + 1}</span>
-              <span className="line-clamp-2 min-w-0 flex-1 font-medium group-hover:text-primary group-hover:underline">{p.name}</span>
-              <span className="shrink-0 font-semibold tabular-nums" title={inr(p.total_cost)}>{inrCompact(p.total_cost)}</span>
-            </div>
-            <div className="ml-6 mt-1 flex items-center gap-2">
-              <FundsBar received={Number(p.amount_received)} pending={yetToReceive(p)} className="h-1.5" />
-              <span className="w-24 shrink-0 text-right text-[11px] text-muted-foreground">{pct(Number(p.amount_received), Number(p.total_cost))}% received</span>
-            </div>
-            <div className="ml-6 text-[11px] text-muted-foreground">{vName(p.vertical_id)}</div>
-          </Link>
-        </li>
-      ))}
-    </ol>
+    <section className="rounded-xl border bg-card p-3 shadow-sm">
+      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 px-1">
+        <h3 className="font-serif text-base font-semibold">Largest projects</h3>
+        <div className="no-print flex rounded-md bg-muted p-0.5 text-xs" role="group" aria-label="Rank by">
+          {([["cost", "By cost"], ["due", "Yet to receive"]] as const).map(([k, l]) => (
+            <button key={k} type="button" aria-pressed={by === k} onClick={() => setBy(k)} className={`rounded px-2 py-1 font-medium transition ${by === k ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>{l}</button>
+          ))}
+        </div>
+      </div>
+      {all.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">{by === "cost" ? "No project costs recorded in this view." : "Nothing is waiting to be received."}</p>}
+      <ol>
+        {all.slice(0, n).map((p) => (
+          <li key={p.id}>
+            <Link to="/app/projects/$id" params={{ id: p.id }} title={p.name} className="block rounded-lg px-1 py-1 transition-colors hover:bg-muted/50">
+              <div className="flex items-baseline gap-3 text-sm">
+                <span className="min-w-0 flex-1 truncate font-medium">{p.name}</span>
+                <span className="shrink-0 font-semibold tabular-nums" title={inr(amount(p))}>{inrCompact(amount(p))}</span>
+              </div>
+              <div className="flex justify-between gap-3 text-[11px] leading-tight text-muted-foreground">
+                <span className="truncate">{vName(p.vertical_id)}</span><span className="shrink-0">{pct(Number(p.amount_received), Number(p.total_cost))}% received</span>
+              </div>
+            </Link>
+          </li>
+        ))}
+      </ol>
+      {all.length > n && <Drill view={{ ...base, show: by === "cost" ? "costed" : "due" }} hover="hover:underline" className="mt-1 px-1 text-xs font-medium text-brand">See all {all.length} projects</Drill>}
+    </section>
   );
 }
 
@@ -140,8 +151,8 @@ function ago(isoTime: string) {
 
 export function Panel({ id, title, hint, action, className = "", children }: { id?: string; title: string; hint?: string; action?: React.ReactNode; className?: string; children: React.ReactNode }) {
   return (
-    <section id={id} className={`scroll-mt-32 rounded-xl border bg-card p-5 shadow-sm ${className}`}>
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+    <section id={id} className={`scroll-mt-32 rounded-xl border bg-card p-4 shadow-sm ${className}`}>
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 className="font-serif text-base font-semibold">{title}</h3>
           {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
@@ -158,16 +169,16 @@ function RankedList({ rows, empty }: { rows: { key: string; label: string; sub: 
   if (rows.length === 0) return <p className="rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">{empty}</p>;
   const max = Math.max(...rows.map((r) => r.value), 1);
   return (
-    <ol className="space-y-2.5">
+    <ol className="space-y-1.5">
       {rows.map((r) => (
         <li key={r.key}>
           <Drill view={r.view} on={r.value > 0} className="px-1 py-0.5">
             <div className="flex items-baseline gap-2 text-sm">
-              <span className="min-w-0 flex-1 truncate font-medium">{r.label}</span>
-              <span className="shrink-0 font-semibold tabular-nums">{r.display}</span>
+              <span className="min-w-0 truncate font-medium" title={r.label}>{r.label}</span>
+              <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">{r.sub}</span>
+              <span className="min-w-6 shrink-0 text-right font-semibold tabular-nums">{r.display}</span>
             </div>
             <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-brand" style={{ width: r.value ? `${Math.max(3, (r.value / max) * 100)}%` : 0 }} /></div>
-            <div className="mt-0.5 text-[11px] text-muted-foreground">{r.sub}</div>
           </Drill>
         </li>
       ))}
@@ -219,7 +230,7 @@ export function SizePanel({ projects, verticals, base = {} }: { projects: Projec
   const rows = SIZE_BANDS.map((b) => {
     const ps = applyView(projects, { show: b.key }, verticals);
     const cost = ps.reduce((a, p) => a + Number(p.total_cost), 0);
-    return { key: b.key, label: b.label, value: ps.length, display: `${ps.length}`, sub: cost ? `${inrCompact(cost)} in total` : "—", view: { ...base, show: b.key } };
+    return { key: b.key, label: b.label, value: ps.length, display: `${ps.length}`, sub: cost ? inrCompact(cost) : "", view: { ...base, show: b.key } };
   }).filter((r) => r.value > 0 || r.key !== "size-0");
   return <RankedList rows={rows} empty="" />;
 }
@@ -253,12 +264,11 @@ export function KeyPoints({ projects, verticals, base = {} }: { projects: Projec
   const points = keyPoints(projects, verticals);
   if (!points.length) return null;
   return (
-    <ul className="grid overflow-hidden rounded-xl border bg-card shadow-sm sm:grid-cols-2">
+    <ul className="grid overflow-hidden rounded-xl border bg-card shadow-sm sm:grid-cols-2 2xl:grid-cols-4">
       {points.map((k) => (
         <li key={k.key} className="-mb-px -mr-px border-b border-r">
-          <Drill view={{ ...base, ...k.view }} className="!flex h-full items-center gap-4 !rounded-none px-5 py-3.5">
-            <span className="w-28 shrink-0 font-serif text-lg font-semibold leading-tight tabular-nums text-primary">{k.figure}</span>
-            <span className="min-w-0 flex-1 text-sm">{k.text}</span>
+          <Drill view={{ ...base, ...k.view }} className="!flex h-full items-center gap-3 !rounded-none px-4 py-2">
+            <span className="min-w-0 flex-1 text-[13px] leading-snug"><span className="mr-1 font-serif text-base font-semibold tabular-nums text-primary">{k.figure}</span> {k.text}</span>
             <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
           </Drill>
         </li>

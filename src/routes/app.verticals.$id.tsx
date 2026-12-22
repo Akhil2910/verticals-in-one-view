@@ -39,11 +39,11 @@ function VerticalProjects() {
       </div>
       <Stats projects={list} base={base} />
       <PortfolioDonuts projects={list} verticals={verticals.filter((v) => v.id === id)} styleFrom={verticals} base={base} />
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Panel title="Projects by cost" hint="Number of projects in each cost range."><SizePanel projects={list} verticals={verticals} base={base} /></Panel>
         <Panel title="Largest amounts yet to receive" hint="Projects with the most money still to come in."><PendingPanel projects={list} verticals={verticals} base={base} /></Panel>
       </div>
-      <div className="grid gap-4 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
         <Panel title="Activity by month" hint="By month of commencement." className="min-w-0 xl:col-span-2"><TrendChart projects={list} base={base} /></Panel>
         <Panel title="Recent updates"><RecentActivity projects={list} verticals={verticals} /></Panel>
       </div>
