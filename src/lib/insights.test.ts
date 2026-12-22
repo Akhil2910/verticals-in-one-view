@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { attention, averageProgress, byFinancialYear, completeness, financialYears, fyOf, fyRange, isMeaningful, monthlyTrend } from "./insights";
+import { attention, averageProgress, byFinancialYear, byTotalCost, financialYears, fyOf, fyRange, monthlyTrend } from "./insights";
 import type { Project } from "./types";
 
 const base: Project = {
   id: "x", vertical_id: "v", name: "P", project_head: null, team_members: null, start_date: null, end_date: null,
   status: "Ongoing", progress_notes: null, physical_progress: 0, physical_progress_not_applicable: false,
   milestones_completed: null, milestones_pending: null, total_cost: 0, amount_received: 0, expenditure: 0,
-  amount_receivable: 0, expected_completion: null, issues: null, other_info: null, participants: null, client_name: null, partner_vendors: [], man_hours: [], travel_expenses: 0, equipment_expenses: 0, misc_expenses: 0,
+  amount_receivable: 0, expected_completion: null, issues: null, other_info: null, participants: null, client_name: null, partner_vendors: [], man_hours: [], travel_expenses: 0, equipment_expenses: 0, other_expenses: [],
   updated_by: null, updated_by_name: null, created_at: "2026-10-01T00:00:00.000Z", updated_at: "2026-10-30T00:00:00.000Z",
 };
 const p = (o: Partial<Project>): Project => ({ ...base, id: Math.random().toString(36), ...o });
@@ -22,14 +22,6 @@ describe("attention", () => {
     const a = attention([p({ status: "Completed", end_date: "2026-01-01", total_cost: 100, amount_received: 40 })], today);
     expect(a.overdue).toHaveLength(0);
     expect(a.duesOnCompleted).toHaveLength(1);
-  });
-  it("treats records untouched for 30+ days as stale", () => {
-    expect(attention([p({ updated_at: "2026-09-01T00:00:00.000Z" })], today).stale).toHaveLength(1);
-  });
-  it("ignores placeholder issue text", () => {
-    expect(isMeaningful("NA")).toBe(false);
-    expect(isMeaningful(" - ")).toBe(false);
-    expect(isMeaningful("Receipt of the PO awaited")).toBe(true);
   });
 });
 
@@ -74,10 +66,9 @@ describe("year on year", () => {
   });
 });
 
-describe("data completeness", () => {
-  it("gives the share of filled fields per vertical and drops empty verticals", () => {
-    const rows = completeness([p({ start_date: "2026-01-01", client_name: "CDMA" }), p({ client_name: "NA" })], [{ id: "v" }, { id: "empty" }]);
-    expect(rows).toHaveLength(1);
-    expect(rows[0]!.fields).toEqual([50, 0, 0, 50, 0]);
+describe("cost order", () => {
+  it("puts the costliest vertical first, then the one with more projects", () => {
+    const list = [p({ vertical_id: "a" }), p({ vertical_id: "b", total_cost: 5 }), p({ vertical_id: "b", total_cost: 5 }), p({ vertical_id: "c", total_cost: 8 })];
+    expect(byTotalCost([{ id: "none" }, { id: "a" }, { id: "c" }, { id: "b" }], list).map((v) => v.id)).toEqual(["b", "c", "a", "none"]);
   });
 });

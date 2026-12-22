@@ -1,18 +1,18 @@
 import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 import { inCrores, inr, pct, totals, yetToReceive, type Project, type Vertical } from "@/lib/data";
-import { averageProgress } from "@/lib/insights";
+import type { ProjectView } from "@/lib/drill";
+import { averageProgress, byTotalCost } from "@/lib/insights";
 import { verticalStyle } from "@/lib/vertical-style";
+import { Drill } from "./drill";
 import { FundsBar, STATUS_STYLE } from "./projects";
 
 /**
  * One line per vertical: how much work, how far along, how much money. Verticals without
  * projects are named in a single line below instead of taking up rows of zeros.
  */
-export function VerticalPerformance({ projects, verticals, styleFrom }: { projects: Project[]; verticals: Vertical[]; /** Full list, so colours stay put when `verticals` is filtered. */ styleFrom: Vertical[] }) {
-  const rows = verticals
-    .map((v) => ({ v, ps: projects.filter((p) => p.vertical_id === v.id) }))
-    .sort((a, b) => b.ps.length - a.ps.length);
+export function VerticalPerformance({ projects, verticals, styleFrom, base = {} }: { base?: ProjectView; projects: Project[]; verticals: Vertical[]; /** Full list, so colours stay put when `verticals` is filtered. */ styleFrom: Vertical[] }) {
+  const rows = byTotalCost(verticals, projects).map((v) => ({ v, ps: projects.filter((p) => p.vertical_id === v.id) }));
   const active = rows.filter((r) => r.ps.length > 0);
   const quiet = rows.filter((r) => r.ps.length === 0).map((r) => r.v).sort((a, b) => a.name.localeCompare(b.name));
   return (
@@ -48,19 +48,19 @@ export function VerticalPerformance({ projects, verticals, styleFrom }: { projec
                         {v.name}
                       </Link>
                     </td>
-                    <td className="px-4 py-3.5 text-right font-serif text-xl font-semibold tabular-nums">{t.count}</td>
+                    <td className="px-4 py-3.5 text-right font-serif text-xl font-semibold tabular-nums"><Drill view={{ ...base, v: v.id }} hover="hover:text-brand hover:underline" className="relative z-10">{t.count}</Drill></td>
                     <td className="px-4 py-3.5">
                       <div className="flex h-2 gap-0.5 overflow-hidden rounded-full">
                         {status.map(([s, n]) => <div key={s} className={STATUS_STYLE[s]!.dot} style={{ flexGrow: n, flexBasis: 0 }} />)}
                       </div>
                       <div className="mt-1.5 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
                         {status.map(([s, n]) => (
-                          <span key={s} className="inline-flex items-center gap-1 whitespace-nowrap"><span className={`h-1.5 w-1.5 rounded-full ${STATUS_STYLE[s]!.dot}`} />{n} {s.toLowerCase()}</span>
+                          <Drill key={s} view={{ ...base, v: v.id, status: s }} hover="hover:text-brand hover:underline" className="relative z-10 !inline-flex items-center gap-1 whitespace-nowrap"><span className={`h-1.5 w-1.5 rounded-full ${STATUS_STYLE[s]!.dot}`} />{n} {s.toLowerCase()}</Drill>
                         ))}
                       </div>
                     </td>
                     <td className="px-4 py-3.5 text-right tabular-nums">{progress === null ? <span className="text-muted-foreground">—</span> : `${progress}%`}</td>
-                    <td className="px-4 py-3.5 text-right font-medium tabular-nums" title={inr(t.cost)}>{t.cost ? inCrores(t.cost) : <span className="font-normal text-muted-foreground">—</span>}</td>
+                    <td className="px-4 py-3.5 text-right font-medium tabular-nums" title={inr(t.cost)}>{t.cost ? <Drill view={{ ...base, v: v.id, show: "costed" }} hover="hover:text-brand hover:underline" className="relative z-10">{inCrores(t.cost)}</Drill> : <span className="font-normal text-muted-foreground">—</span>}</td>
                     <td className="px-4 py-3.5">
                       {t.cost > 0 ? (
                         <div className="flex items-center gap-2">

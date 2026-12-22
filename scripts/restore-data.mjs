@@ -57,6 +57,8 @@ try {
     }
     // Files from before migration 006 may still hold the retired status.
     await tx`update projects set status = 'Ongoing' where status = 'On hold'`;
+    // And from before 009, expenditure without a line for every part of it.
+    await tx.unsafe(await readFile(new URL("../db/migrations/009_itemise_expenditure.sql", import.meta.url), "utf8"));
   });
   console.log(existing.length ? "replaced" : "restored");
 } catch (e) {

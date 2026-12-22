@@ -1,6 +1,8 @@
+import { useNavigate } from "@tanstack/react-router";
 import { Cell, Label, Pie, PieChart, Tooltip } from "recharts";
 import { CircleDot, Layers, Wallet } from "lucide-react";
 import { inrCompact, pct, totals, type Project, type Vertical } from "@/lib/data";
+import type { ProjectView } from "@/lib/drill";
 import { verticalStyle } from "@/lib/vertical-style";
 import { STATUS_STYLE, STATUSES } from "./projects";
 
@@ -108,15 +110,15 @@ export function PortfolioDonuts({
   projects,
   verticals,
   styleFrom,
-  onStatus,
-  onVertical,
+  base = {},
 }: {
   projects: Project[];
   verticals: Vertical[];
   styleFrom?: Vertical[];
-  onStatus?: (status: string) => void;
-  onVertical?: (id: string) => void;
+  base?: ProjectView;
 }) {
+  const navigate = useNavigate();
+  const open = (view: ProjectView) => navigate({ to: "/app/projects", search: { ...base, ...view } });
   const t = totals(projects);
   const status: Slice[] = STATUSES.map((s) => ({ key: s, label: s, value: projects.filter((p) => p.status === s).length, color: STATUS_STYLE[s]!.color }));
   const byVertical: Slice[] = verticals
@@ -128,16 +130,16 @@ export function PortfolioDonuts({
   ];
   return (
     <div className={`grid gap-4 md:grid-cols-2 ${verticals.length > 1 ? "xl:grid-cols-3" : ""}`}>
-      <ChartCard title="By status" subtitle="Click a slice to filter." icon={CircleDot} tone="bg-ongoing/10 text-ongoing">
-        <Donut slices={status} center={String(projects.length)} centerLabel="projects" onSelect={onStatus} />
+      <ChartCard title="By status" subtitle="Click a slice to see its projects." icon={CircleDot} tone="bg-ongoing/10 text-ongoing">
+        <Donut slices={status} center={String(projects.length)} centerLabel="projects" onSelect={(status) => open({ status })} />
       </ChartCard>
       {verticals.length > 1 && (
         <ChartCard title="By vertical" subtitle="Share of projects in each vertical." icon={Layers} tone="bg-primary/10 text-primary">
-          <Donut slices={byVertical} center={String(new Set(projects.map((p) => p.vertical_id)).size)} centerLabel="reporting" onSelect={onVertical} />
+          <Donut slices={byVertical} center={String(new Set(projects.map((p) => p.vertical_id)).size)} centerLabel="reporting" onSelect={(v) => open({ v })} />
         </ChartCard>
       )}
       <ChartCard title="Funds position" subtitle="Total project cost split by what has come in." icon={Wallet} tone="bg-received/10 text-received">
-        <Donut slices={funds} center={`${pct(t.received, t.cost)}%`} centerLabel="received" format={(n) => inrCompact(n)} />
+        <Donut slices={funds} center={`${pct(t.received, t.cost)}%`} centerLabel="received" format={(n) => inrCompact(n)} onSelect={(show) => open({ show })} />
       </ChartCard>
     </div>
   );

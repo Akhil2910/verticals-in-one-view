@@ -1,6 +1,8 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, FolderKanban, IndianRupee, Search, type LucideIcon } from "lucide-react";
+import { Drill } from "./drill";
+import type { ProjectView } from "@/lib/drill";
 import { fmtDate, inCrores, inr, inrCompact, pct, searchText, totalHours, totals, yetToReceive, progressNotApplicable, type Project, type Vertical } from "@/lib/data";
 
 export const STATUSES = ["Ongoing", "Completed"] as const;
@@ -58,8 +60,8 @@ export function FundsBar({ received, pending, className = "h-2" }: { received: n
   );
 }
 
-/** Summary panel: project counts on the left, money on the right. */
-export function Stats({ projects }: { projects: Project[] }) {
+/** Summary panel: project counts on the left, money on the right. Each figure opens its projects, within `base`. */
+export function Stats({ projects, base = {} }: { projects: Project[]; base?: ProjectView }) {
   const t = totals(projects);
   const statusRows = [
     ["Ongoing", t.ongoing],
@@ -73,16 +75,16 @@ export function Stats({ projects }: { projects: Project[] }) {
           Projects &amp; programmes
         </div>
         <div className="mt-2 flex items-end gap-6">
-          <div className="font-serif text-5xl font-semibold leading-none text-primary tabular-nums">{t.count}</div>
+          <Drill view={base} on={t.count > 0} className="font-serif text-5xl font-semibold leading-none text-primary tabular-nums">{t.count}</Drill>
           <dl className="grid flex-1 grid-cols-2 gap-3">
             {statusRows.map(([label, n]) => (
-              <div key={label}>
+              <Drill key={label} view={{ ...base, status: label }} on={n > 0} className="-m-1.5 p-1.5">
                 <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
                   <span className={`h-2 w-2 rounded-full ${STATUS_STYLE[label]!.dot}`} />
                   {label}
                 </dt>
                 <dd className="mt-0.5 text-xl font-semibold tabular-nums">{n}</dd>
-              </div>
+              </Drill>
             ))}
           </dl>
         </div>
@@ -99,24 +101,24 @@ export function Stats({ projects }: { projects: Project[] }) {
           </div>
           <div className="text-xs text-muted-foreground">{pct(t.received, t.cost)}% received</div>
         </div>
-        <div className="mt-2 font-serif text-4xl font-semibold leading-none text-primary tabular-nums" title={inr(t.cost)}>{inrCompact(t.cost)}</div>
+        <Drill view={{ ...base, show: "costed" }} on={t.cost > 0} label={`${inr(t.cost)}: see the projects`} className="mt-2 w-fit font-serif text-4xl font-semibold leading-none text-primary tabular-nums">{inrCompact(t.cost)}</Drill>
         <FundsBar received={t.received} pending={t.pending} className="mt-4 h-2.5" />
         <dl className="mt-4 grid grid-cols-3 gap-3 text-sm">
-          <Money label="Received" value={t.received} dot="bg-received" />
-          <Money label="Yet to receive" value={t.pending} dot="bg-due" />
-          <Money label="Expenditure" value={t.expenditure} dot="bg-spent" />
+          <Money label="Received" value={t.received} dot="bg-received" view={{ ...base, show: "received" }} />
+          <Money label="Yet to receive" value={t.pending} dot="bg-due" view={{ ...base, show: "due" }} />
+          <Money label="Expenditure" value={t.expenditure} dot="bg-spent" view={{ ...base, show: "spent" }} />
         </dl>
       </div>
     </section>
   );
 }
 
-function Money({ label, value, dot }: { label: string; value: number; dot: string }) {
+function Money({ label, value, dot, view }: { label: string; value: number; dot: string; view: ProjectView }) {
   return (
-    <div>
+    <Drill view={view} on={value > 0} label={`${inr(value)}: see the projects`} className="-m-1.5 p-1.5">
       <dt className="flex items-center gap-1.5 text-xs text-muted-foreground"><span className={`h-2 w-2 rounded-full ${dot}`} />{label}</dt>
-      <dd className="mt-0.5 font-semibold tabular-nums" title={inr(value)}>{inrCompact(value)}</dd>
-    </div>
+      <dd className="mt-0.5 font-semibold tabular-nums">{inrCompact(value)}</dd>
+    </Drill>
   );
 }
 
@@ -153,7 +155,7 @@ export function ProjectsTable({
   const [status, setStatus] = useState("");
   const [vert, setVert] = useState("");
   const [client, setClient] = useState("");
-  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "updated", dir: -1 });
+  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "cost", dir: -1 });
   const vName = (id: string) => verticals.find((v) => v.id === id)?.name ?? "—";
   const rows = useMemo(() => {
     const list = projects.filter(
@@ -297,7 +299,7 @@ export function ProjectDetail({ p, verticalName, heading }: { p: Project; vertic
       ["Man hours spent, by role", p.man_hours?.length ? <ManHoursTable p={p} /> : null],
       ["Travel expenses", inCrores(p.travel_expenses, true)],
       ["Equipment expenses", inCrores(p.equipment_expenses, true)],
-      ["Miscellaneous expenses", inCrores(p.misc_expenses, true)],
+      ...(p.other_expenses ?? []).map((x): [string, React.ReactNode] => [x.name, inCrores(x.amount, true)]),
       ["12. Total expenditure incurred", <span className="font-semibold">{inCrores(p.expenditure, true)}</span>],
     ]],
     ["Other", [
@@ -312,8 +314,8 @@ export function ProjectDetail({ p, verticalName, heading }: { p: Project; vertic
         <section key={title} className="border-b last:border-b-0">
           <h3 className="bg-muted/20 px-5 pt-3 text-[11px] font-semibold uppercase tracking-[0.15em] text-brand">{title}</h3>
           <dl className="divide-y px-5">
-            {rows.map(([k, v]) => (
-              <div key={k} className="grid gap-1 py-2.5 text-sm sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-4">
+            {rows.map(([k, v], i) => (
+              <div key={i} className="grid gap-1 py-2.5 text-sm sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-4">
                 <dt className="text-muted-foreground">{k}</dt>
                 <dd className="whitespace-pre-wrap">{v || <span className="text-muted-foreground">—</span>}</dd>
               </div>

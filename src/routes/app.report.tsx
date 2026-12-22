@@ -5,6 +5,7 @@ import { Printer } from "lucide-react";
 import { ProjectDetail, STATUSES, StatusBadge } from "@/components/projects";
 import { Button } from "@/components/ui/button";
 import { inCrores, inrCompact, pct, progressNotApplicable, projectsQuery, totals, verticalsQuery, yetToReceive, type Project } from "@/lib/data";
+import { byTotalCost } from "@/lib/insights";
 
 export const Route = createFileRoute("/app/report")({
   head: () => ({ meta: [{ title: "Report · Program Monitoring Center" }] }),
@@ -101,7 +102,7 @@ function Report() {
                 </tr>
               </thead>
               <tbody>
-                {verticals.map((v) => {
+                {byTotalCost(verticals, list).map((v) => {
                   const vt = totals(list.filter((p) => p.vertical_id === v.id));
                   return (
                     <tr key={v.id} className={vt.count ? "" : "text-muted-foreground"}>

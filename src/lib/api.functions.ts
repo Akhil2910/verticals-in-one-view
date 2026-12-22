@@ -5,7 +5,7 @@
 // - only admins change verticals
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { missingFiles, type Me } from "./data";
+import { expenditureProblem, missingFiles, totalExpenditure, type Me } from "./data";
 import type { Project, Vertical } from "./types";
 
 // Loaded inside handlers so the server-only modules never reach the browser bundle.
@@ -31,7 +31,6 @@ const projectInput = z.object({
   milestones_pending: text,
   total_cost: money,
   amount_received: money,
-  expenditure: money,
   amount_receivable: money,
   expected_completion: date,
   issues: text,
@@ -46,8 +45,23 @@ const projectInput = z.object({
     .max(50),
   travel_expenses: money,
   equipment_expenses: money,
-  misc_expenses: money,
+  other_expenses: z.array(z.object({ name: z.string().trim().min(1, "Every expense needs a name.").max(200), amount: money })).max(50),
 });
+
+/** Checks the money rules and turns validated input into columns. The total is always worked out here, never taken from the browser. */
+function projectRow(sql: ReturnType<typeof import("@/server/db.server").db>, v: z.infer<typeof projectInput>, me: { id: string; full_name: string | null; email: string }) {
+  const problem = expenditureProblem(v);
+  if (problem) throw new Error(problem);
+  return {
+    ...v,
+    expenditure: totalExpenditure(v),
+    partner_vendors: sql.json(v.partner_vendors),
+    man_hours: sql.json(v.man_hours),
+    other_expenses: sql.json(v.other_expenses),
+    updated_by: me.id,
+    updated_by_name: me.full_name ?? me.email,
+  };
+}
 
 // ---------- Session ----------
 
@@ -146,8 +160,8 @@ export const listProjects = createServerFn({ method: "GET" }).handler(async () =
   const { db, requireUser } = await server();
   const me = await requireUser();
   return me.role === "vertical_head"
-    ? db()<Project[]>`select * from projects where vertical_id = ${me.vertical_id} order by updated_at desc`
-    : db()<Project[]>`select * from projects order by updated_at desc`;
+    ? db()<Project[]>`select * from projects where vertical_id = ${me.vertical_id} order by total_cost desc nulls last, name`
+    : db()<Project[]>`select * from projects order by total_cost desc nulls last, name`;
 });
 
 export const getProject = createServerFn({ method: "GET" })
@@ -167,7 +181,7 @@ export const createProject = createServerFn({ method: "POST" })
     const me = await requireUser(["admin", "vertical_head"]);
     if (me.role === "vertical_head" && data.vertical_id !== me.vertical_id) throw new Error("You can only add projects to your own vertical.");
     const [row] = await db()<{ id: string }[]>`
-      insert into projects ${db()({ ...data, partner_vendors: db().json(data.partner_vendors), man_hours: db().json(data.man_hours), updated_by: me.id, updated_by_name: me.full_name ?? me.email })}
+      insert into projects ${db()(projectRow(db(), data, me))}
       returning id`;
     return row;
   });
@@ -187,7 +201,7 @@ export const updateProject = createServerFn({ method: "POST" })
     const missing = missingFiles(files!.documents, files!.photos);
     if (missing) throw new Error(`Upload ${missing} under “Documents & photos” before saving.`);
     await db()`
-      update projects set ${db()({ ...data.values, partner_vendors: db().json(data.values.partner_vendors), man_hours: db().json(data.values.man_hours), updated_by: me.id, updated_by_name: me.full_name ?? me.email })}, updated_at = now()
+      update projects set ${db()(projectRow(db(), data.values, me))}, updated_at = now()
       where id = ${data.id}`;
     return { ok: true };
   });

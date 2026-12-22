@@ -91,9 +91,23 @@ export const pct = (part: number, whole: number) => (whole > 0 ? Math.round((par
 export const yetToReceive = (p: Pick<Project, "total_cost" | "amount_received">) =>
   Math.max(0, Number(p.total_cost) - Number(p.amount_received));
 
-/** What the expenditure heads (man hours, travel, equipment, miscellaneous) add up to. */
-export const expenditureHeads = (p: Pick<ProjectInput, "man_hours" | "travel_expenses" | "equipment_expenses" | "misc_expenses">) =>
-  p.man_hours.reduce((a, m) => a + Number(m.amount ?? 0), 0) + Number(p.travel_expenses) + Number(p.equipment_expenses) + Number(p.misc_expenses);
+type Spending = Pick<ProjectInput, "man_hours" | "travel_expenses" | "equipment_expenses" | "other_expenses">;
+
+/** Total expenditure: every expense line added up, to the paisa. */
+export const totalExpenditure = (p: Spending) => {
+  const lines = [...p.man_hours.map((m) => m.amount ?? 0), p.travel_expenses, p.equipment_expenses, ...p.other_expenses.map((x) => x.amount)];
+  return Math.round(lines.reduce<number>((a, n) => a + Number(n) * 100, 0)) / 100;
+};
+
+/** Why the expenses can't be saved, or null. A project can't spend more than it costs. */
+export function expenditureProblem(p: Spending & Pick<ProjectInput, "total_cost">) {
+  const spent = totalExpenditure(p);
+  const cost = Number(p.total_cost);
+  const rs = (n: number) => `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+  if (spent <= cost) return null;
+  if (!cost) return `Enter the total project cost first. Expenses of ${rs(spent)} can't be saved without it.`;
+  return `Expenses come to ${rs(spent)}, which is ${rs(spent - cost)} more than the project cost of ${rs(cost)}. Correct the expenses or the project cost.`;
+}
 
 export const totalHours = (p: Pick<ProjectInput, "man_hours">) => p.man_hours.reduce((a, m) => a + Number(m.hours), 0);
 

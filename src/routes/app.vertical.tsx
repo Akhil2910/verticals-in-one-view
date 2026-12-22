@@ -28,7 +28,7 @@ function MyVertical() {
         <DateRangeFilter from={range.from} to={range.to} onChange={(from, to) => setRange({ from, to })} />
         {me.verticalId && <Button asChild className="h-10"><Link to="/app/projects/new"><Plus className="h-4 w-4" />Add project</Link></Button>}
       </PageHeader>
-      <Stats projects={mine} />
+      <Stats projects={mine} base={{ from: range.from || undefined, to: range.to || undefined }} />
       <RoomToday />
       <section className="space-y-3">
         <SectionTitle title="Projects" hint="Click a row to view or edit it." />

@@ -24,6 +24,7 @@ export type Project = {
   milestones_pending: string | null;
   total_cost: number;
   amount_received: number;
+  /** Always the sum of the expense lines; the server works it out. */
   expenditure: number;
   amount_receivable: number;
   expected_completion: string | null;
@@ -36,7 +37,7 @@ export type Project = {
   man_hours: ManHours[];
   travel_expenses: number;
   equipment_expenses: number;
-  misc_expenses: number;
+  other_expenses: OtherExpense[];
   updated_by: string | null;
   updated_by_name: string | null;
   created_at: string;
@@ -61,6 +62,9 @@ export type PartnerVendor = { name: string; scope: string | null; amount: number
 
 /** Time one role spent on the project, and what it cost (if known). */
 export type ManHours = { role: string; hours: number; amount: number | null };
+
+/** An expense the project names itself, e.g. "Venue hire". */
+export type OtherExpense = { name: string; amount: number };
 
 export type RecordCategory = "audit" | "report" | "mou_photo" | "event_photo" | "partner_logo" | "client_logo" | "other";
 /** Pictures anyone can see, because they appear on the public /live page. */

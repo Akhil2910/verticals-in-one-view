@@ -4,8 +4,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { expenditureHeads, fmtDate, inrExact, totalHours, yetToReceive, isCapacityBuilding, type ProjectInput, type Vertical } from "@/lib/data";
-import type { ManHours, PartnerVendor } from "@/lib/types";
+import { toast } from "sonner";
+import { expenditureProblem, totalExpenditure, fmtDate, inrExact, totalHours, yetToReceive, isCapacityBuilding, type ProjectInput, type Vertical } from "@/lib/data";
+import type { ManHours, OtherExpense, PartnerVendor } from "@/lib/types";
 import { STATUSES } from "./projects";
 
 export type { ProjectInput };
@@ -36,10 +37,11 @@ const empty: ProjectInput = {
   man_hours: [],
   travel_expenses: 0,
   equipment_expenses: 0,
-  misc_expenses: 0,
+  other_expenses: [],
 };
 
 const STEPS = ["Basics", "Status & progress", "Financials", "Other & review"];
+const MONEY_STEP = 2;
 const selectCls = "h-9 w-full rounded-md border border-input bg-background px-2 text-sm";
 
 export function ProjectForm({
@@ -69,14 +71,8 @@ export function ProjectForm({
   const date = (k: keyof ProjectInput) => ({ type: "date", value: (f[k] as string) ?? "", onChange: (e: { target: { value: string } }) => set(k, (e.target.value || null) as never) });
   const num = (k: keyof ProjectInput) => ({ type: "number", min: 0, step: "0.01", value: String(f[k] ?? 0), onChange: (e: { target: { value: string } }) => set(k, Number(e.target.value || 0) as never) });
 
-  // The total follows the heads until someone types a different total; a figure entered by hand is never overwritten.
-  const setHead = (patch: Partial<ProjectInput>) =>
-    setF((s) => {
-      const next = { ...s, ...patch };
-      return Number(s.expenditure) === expenditureHeads(s) ? { ...next, expenditure: expenditureHeads(next) } : next;
-    });
-  const head = (k: "travel_expenses" | "equipment_expenses" | "misc_expenses") => ({ ...num(k), onChange: (e: { target: { value: string } }) => setHead({ [k]: Number(e.target.value || 0) }) });
-  const heads = expenditureHeads(f);
+  const spent = totalExpenditure(f);
+  const overspent = expenditureProblem(f);
 
   // Runs the browser's required/min/max checks on the fields of the visible step only.
   const stepValid = () => {
@@ -86,6 +82,12 @@ export function ProjectForm({
   };
   const goTo = (i: number) => {
     if (i > step && !stepValid()) return;
+    // Never past the money step while the expenses exceed the project cost.
+    if (i > MONEY_STEP && overspent) {
+      toast.error(overspent);
+      i = MONEY_STEP;
+      if (step === i) return;
+    }
     setStep(i);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -96,7 +98,8 @@ export function ProjectForm({
         e.preventDefault();
         // Enter on an earlier step moves forward instead of saving.
         if (step < last) return goTo(step + 1);
-        onSubmit({ ...f, physical_progress_not_applicable: notApplicable });
+        if (overspent) return goTo(last);
+        onSubmit({ ...f, expenditure: spent, physical_progress_not_applicable: notApplicable });
       }}
       className="space-y-6"
     >
@@ -162,22 +165,23 @@ export function ProjectForm({
               <VendorList vendors={f.partner_vendors} onChange={(v) => set("partner_vendors", v)} />
             </Field>
           </Section>
-          <Section title="Expenditure incurred (₹)" hint="What has been spent on the project, by head. Amounts in rupees.">
+          <Section title="Expenditure incurred (₹)" hint="What has been spent, line by line, in rupees. The total is added up for you and can't be more than the project cost.">
             <Field label="Man hours spent, by role" full>
-              <ManHoursList rows={f.man_hours} onChange={(v) => setHead({ man_hours: v })} />
+              <ManHoursList rows={f.man_hours} onChange={(v) => set("man_hours", v)} />
             </Field>
-            <Field label="Travel expenses"><Input {...head("travel_expenses")} /></Field>
-            <Field label="Equipment expenses"><Input {...head("equipment_expenses")} /></Field>
-            <Field label="Miscellaneous expenses"><Input {...head("misc_expenses")} /></Field>
-            <Field label="12. Total expenditure incurred">
-              <Input {...num("expenditure")} />
-              {heads > 0 && heads !== Number(f.expenditure) && (
-                <p className="text-xs text-muted-foreground">
-                  The heads add up to ₹{heads.toLocaleString("en-IN")}.{" "}
-                  <button type="button" onClick={() => set("expenditure", heads)} className="font-medium text-primary hover:underline">Use this as the total</button>
-                </p>
-              )}
+            <Field label="Travel expenses"><Input {...num("travel_expenses")} /></Field>
+            <Field label="Equipment expenses"><Input {...num("equipment_expenses")} /></Field>
+            <Field label="Other expenses" full>
+              <ExpenseList rows={f.other_expenses} onChange={(v) => set("other_expenses", v)} />
             </Field>
+            <div className="sm:col-span-2" aria-live="polite">
+              <div className={`flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 rounded-lg border px-4 py-3 ${overspent ? "border-destructive/50 bg-destructive/5" : "bg-muted/40"}`}>
+                <span className="text-sm font-semibold">12. Total expenditure incurred</span>
+                <span className="font-serif text-xl font-semibold tabular-nums">₹{spent.toLocaleString("en-IN")}</span>
+                {!overspent && f.total_cost > 0 && <span className="w-full text-xs text-muted-foreground">₹{(Math.round((Number(f.total_cost) - spent) * 100) / 100).toLocaleString("en-IN")} of the project cost is left.</span>}
+              </div>
+              {overspent && <p className="mt-2 text-sm font-medium text-destructive">{overspent}</p>}
+            </div>
           </Section>
           </div>
         )}
@@ -247,8 +251,9 @@ function Review({ f, vertical, notApplicable, onEdit }: { f: ProjectInput; verti
     ["Client", f.client_name || "—", 0],
     ["Partner vendors", f.partner_vendors.length ? f.partner_vendors.map((v) => v.name).join(", ") : "—", 2],
     ["Man hours spent", f.man_hours.length ? `${totalHours(f).toLocaleString("en-IN")} hours across ${f.man_hours.length} role${f.man_hours.length === 1 ? "" : "s"}` : "—", 2],
-    ["Travel / equipment / misc.", `${inrExact(f.travel_expenses)} / ${inrExact(f.equipment_expenses)} / ${inrExact(f.misc_expenses)}`, 2],
-    ["Total expenditure", inrExact(f.expenditure), 2],
+    ["Travel / equipment", `${inrExact(f.travel_expenses)} / ${inrExact(f.equipment_expenses)}`, 2],
+    ["Other expenses", f.other_expenses.length ? f.other_expenses.map((x) => `${x.name}: ${inrExact(x.amount)}`).join(", ") : "—", 2],
+    ["Total expenditure", inrExact(totalExpenditure(f)), 2],
   ];
   return (
     <section className="overflow-hidden rounded-xl border bg-card shadow-sm">
@@ -347,6 +352,35 @@ function ManHoursList({ rows, onChange }: { rows: ManHours[]; onChange: (v: ManH
         </Button>
         {rows.length > 0 && <span className="text-xs text-muted-foreground">{totalHours({ man_hours: rows }).toLocaleString("en-IN")} hours in all</span>}
       </div>
+    </div>
+  );
+}
+
+const EXPENSES = ["Venue hire", "Printing & stationery", "Food & refreshments", "Accommodation", "Honorarium", "Software & licences", "Consultancy fees", "Survey & field work", "Advertisement"];
+
+/** Editable rows of expenses the project names itself: name and amount, both required. */
+function ExpenseList({ rows, onChange }: { rows: OtherExpense[]; onChange: (v: OtherExpense[]) => void }) {
+  const update = (i: number, patch: Partial<OtherExpense>) => onChange(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  return (
+    <div className="space-y-2">
+      {rows.length > 0 && (
+        <div className="hidden grid-cols-[minmax(0,1fr)_10rem_2rem] gap-2 px-1 text-[11px] font-medium text-muted-foreground sm:grid">
+          <span>Expense *</span><span>Cost (₹) *</span><span />
+        </div>
+      )}
+      {rows.map((r, i) => (
+        <div key={i} className="grid gap-2 rounded-lg border bg-muted/20 p-2 sm:grid-cols-[minmax(0,1fr)_10rem_2rem] sm:border-0 sm:bg-transparent sm:p-0">
+          <Input required maxLength={200} list="expense-suggestions" aria-label={`Expense ${i + 1} name`} placeholder="e.g. Venue hire" value={r.name} onChange={(e) => update(i, { name: e.target.value })} />
+          <Input required type="number" min={0} step="0.01" aria-label={`Expense ${i + 1} cost`} placeholder="Amount" value={r.amount || ""} onChange={(e) => update(i, { amount: Number(e.target.value || 0) })} />
+          <button type="button" onClick={() => onChange(rows.filter((_, j) => j !== i))} aria-label={`Remove expense ${i + 1}`} className="flex h-9 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive">
+            <Trash2 className="h-4 w-4" />
+          </button>
+        </div>
+      ))}
+      <datalist id="expense-suggestions">{EXPENSES.map((x) => <option key={x} value={x} />)}</datalist>
+      <Button type="button" variant="outline" size="sm" onClick={() => onChange([...rows, { name: "", amount: 0 }])}>
+        <Plus className="h-4 w-4" />Add expense
+      </Button>
     </div>
   );
 }

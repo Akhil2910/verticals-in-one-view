@@ -1,109 +1,38 @@
-import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
-import { AlertTriangle, CalendarClock, Clock, Gauge, IndianRupee, MessageSquareWarning, Users, type LucideIcon } from "lucide-react";
+import { CalendarClock, ChevronRight, Gauge, IndianRupee, Users, type LucideIcon } from "lucide-react";
 import { verticalStyle } from "@/lib/vertical-style";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { fmtDate, inr, inrCompact, pct, yetToReceive, type Project, type Vertical } from "@/lib/data";
-import { averageProgress, clientKey, distinctClients, dueDate, monthLabel, monthlyTrend, totalParticipants, type Attention } from "@/lib/insights";
-import { FundsBar, StatusBadge } from "./projects";
+import { keyPoints, SIZE_BANDS, applyView, type ProjectView } from "@/lib/drill";
+import { averageProgress, clientKey, distinctClients, monthLabel, monthlyTrend, totalParticipants, type Attention } from "@/lib/insights";
+import { Drill } from "./drill";
+import { FundsBar } from "./projects";
 
 /** Second row of headline figures: the ones the summary panel doesn't cover. */
-export function InsightStrip({ projects, verticals, attention }: { projects: Project[]; verticals: Vertical[]; attention: Attention }) {
+export function InsightStrip({ projects, verticals, attention, base = {} }: { projects: Project[]; verticals: Vertical[]; attention: Attention; base?: ProjectView }) {
   const progress = averageProgress(projects, verticals);
   const dueOnDone = attention.duesOnCompleted.reduce((a, p) => a + yetToReceive(p), 0);
   const many = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
-  const items: [string, string, string, LucideIcon, string][] = [
-    ["People trained", totalParticipants(projects).toLocaleString("en-IN"), "across training programmes", Users, "bg-spent/10 text-spent"],
-    ["Average progress", progress.percent === null ? "—" : `${progress.percent}%`, `of ${many(progress.projects, "ongoing project")}`, Gauge, "bg-ongoing/10 text-ongoing"],
-    ["Past the due date", String(attention.overdue.length), attention.dueSoon.length ? `${attention.dueSoon.length} more due in 60 days` : "none due in the next 60 days", CalendarClock, "bg-alert/10 text-[#b5481c]"],
-    ["Due on completed work", inrCompact(dueOnDone), `${many(attention.duesOnCompleted.length, "project")} awaiting payment`, IndianRupee, "bg-due/15 text-[#0b7a8e]"],
+  const trained = totalParticipants(projects);
+  const items: [string, string, string, LucideIcon, string, string, boolean][] = [
+    ["People trained", trained.toLocaleString("en-IN"), "across training programmes", Users, "bg-spent/10 text-spent", "trained", trained > 0],
+    ["Average progress", progress.percent === null ? "—" : `${progress.percent}%`, `of ${many(progress.projects, "ongoing project")}`, Gauge, "bg-ongoing/10 text-ongoing", "progress", progress.projects > 0],
+    ["Past the due date", String(attention.overdue.length), attention.dueSoon.length ? `${attention.dueSoon.length} more due in 60 days` : "none due in the next 60 days", CalendarClock, "bg-alert/10 text-[#b5481c]", "overdue", attention.overdue.length > 0],
+    ["Due on completed work", inrCompact(dueOnDone), `${many(attention.duesOnCompleted.length, "project")} awaiting payment`, IndianRupee, "bg-due/15 text-[#0b7a8e]", "payment-due", dueOnDone > 0],
   ];
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      {items.map(([k, v, sub, Icon, tone]) => (
-        <div key={k} className="flex gap-3 rounded-xl border bg-card px-4 py-4 shadow-sm">
+      {items.map(([k, v, sub, Icon, tone, show, on]) => (
+        <Drill key={k} view={{ ...base, show }} on={on} hover="hover:border-brand/50 hover:shadow-md" className="!flex gap-3 !rounded-xl border bg-card px-4 py-4 shadow-sm">
           <span className={`hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg sm:flex ${tone}`}><Icon className="h-[18px] w-[18px]" /></span>
           <div className="min-w-0">
             <div className="text-sm text-muted-foreground">{k}</div>
             <div className="mt-0.5 font-serif text-2xl font-semibold tabular-nums text-foreground">{v}</div>
             <div className="text-xs text-muted-foreground">{sub}</div>
           </div>
-        </div>
+        </Drill>
       ))}
-    </div>
-  );
-}
-
-type TabKey = keyof Attention;
-const TABS: { key: TabKey; label: string; icon: typeof Clock; tone: string; empty: string }[] = [
-  { key: "overdue", label: "Overdue", icon: AlertTriangle, tone: "text-alert", empty: "No ongoing project is past its completion date." },
-  { key: "dueSoon", label: "Due in 60 days", icon: CalendarClock, tone: "text-ongoing", empty: "Nothing is due to finish in the next 60 days." },
-  { key: "duesOnCompleted", label: "Payment due", icon: IndianRupee, tone: "text-[#0b7a8e]", empty: "Every completed project has been paid in full." },
-  { key: "withIssues", label: "Issues raised", icon: MessageSquareWarning, tone: "text-[#b5481c]", empty: "No open project reports an issue." },
-  { key: "stale", label: "Not updated 30+ days", icon: Clock, tone: "text-muted-foreground", empty: "Every open project was updated in the last 30 days." },
-];
-
-/** Tabs of projects that need someone to act, each with the one fact that explains why. */
-export function AttentionPanel({ attention, verticals }: { attention: Attention; verticals: Vertical[] }) {
-  const first = TABS.find((t) => attention[t.key].length)?.key ?? "overdue";
-  const [tab, setTab] = useState<TabKey>(first);
-  const current = TABS.find((t) => t.key === tab)!;
-  const list = attention[tab];
-  const vName = (id: string) => verticals.find((v) => v.id === id)?.name ?? "—";
-
-  const fact = (p: Project) => {
-    switch (tab) {
-      case "overdue":
-      case "dueSoon":
-        return <span className={tab === "overdue" ? "font-medium text-foreground" : "text-muted-foreground"}>Due {fmtDate(dueDate(p))}</span>;
-      case "duesOnCompleted":
-        return <span className="font-medium tabular-nums" title={inr(yetToReceive(p))}>{inrCompact(yetToReceive(p))} due</span>;
-      case "stale":
-        return <span>Updated {fmtDate(p.updated_at)}</span>;
-      case "withIssues":
-        return <span className="line-clamp-2 text-muted-foreground">{p.issues}</span>;
-    }
-  };
-
-  return (
-    <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
-      <div className="flex gap-1 overflow-x-auto border-b bg-muted/30 p-1.5 [scrollbar-width:none]" role="tablist">
-        {TABS.map((t) => {
-          const n = attention[t.key].length;
-          const on = t.key === tab;
-          return (
-            <button
-              key={t.key}
-              role="tab"
-              aria-selected={on}
-              onClick={() => setTab(t.key)}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition ${on ? "bg-card text-foreground shadow-sm ring-1 ring-border" : "text-muted-foreground hover:text-foreground"}`}
-            >
-              <t.icon className={`h-3.5 w-3.5 ${n ? t.tone : ""}`} />
-              {t.label}
-              <span className={`rounded-full px-1.5 tabular-nums ${n ? "bg-muted text-foreground" : "text-muted-foreground"}`}>{n}</span>
-            </button>
-          );
-        })}
-      </div>
-      {list.length === 0 ? (
-        <p className="px-5 py-8 text-center text-sm text-muted-foreground">{current.empty}</p>
-      ) : (
-        <ul className="max-h-[25.5rem] divide-y overflow-y-auto">
-          {list.map((p) => (
-            <li key={p.id}>
-              <Link to="/app/projects/$id" params={{ id: p.id }} className="grid gap-1 px-5 py-2.5 text-sm transition-colors hover:bg-muted/40 sm:grid-cols-[minmax(0,1fr)_14rem] sm:gap-4">
-                <div className="min-w-0">
-                  <div className="truncate font-medium">{p.name}</div>
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground"><span className="truncate">{vName(p.vertical_id)}</span><StatusBadge s={p.status} /></div>
-                </div>
-                <div className="text-xs sm:text-right">{fact(p)}</div>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
     </div>
   );
 }
@@ -117,18 +46,19 @@ const trendConfig = {
  * Two small charts on the same month axis: projects started, and participants trained.
  * Two measures of different scale get a chart each - never one chart with two y-axes.
  */
-export function TrendChart({ projects, range }: { projects: Project[]; range?: { from: string; to: string } }) {
+export function TrendChart({ projects, range, base = {} }: { projects: Project[]; range?: { from: string; to: string }; base?: ProjectView }) {
   const data = monthlyTrend(projects, range).map((d) => ({ ...d, label: monthLabel(d.month) }));
   if (data.length === 0) return <div className="flex h-56 items-center justify-center text-sm text-muted-foreground">No projects started in this period.</div>;
   return (
     <div className="grid gap-6 lg:grid-cols-2">
-      <MonthBars data={data} dataKey="started" title="Projects started" />
-      <MonthBars data={data} dataKey="participants" title="Participants trained" />
+      <MonthBars data={data} dataKey="started" title="Projects started" base={base} />
+      <MonthBars data={data} dataKey="participants" title="Participants trained" base={base} />
     </div>
   );
 }
 
-function MonthBars({ data, dataKey, title }: { data: { label: string; started: number; participants: number }[]; dataKey: "started" | "participants"; title: string }) {
+function MonthBars({ data, dataKey, title, base }: { base: ProjectView; data: { month: string; label: string; started: number; participants: number }[]; dataKey: "started" | "participants"; title: string }) {
+  const navigate = useNavigate();
   const total = data.reduce((a, d) => a + d[dataKey], 0);
   return (
     <div>
@@ -145,7 +75,7 @@ function MonthBars({ data, dataKey, title }: { data: { label: string; started: n
           <XAxis dataKey="label" tickLine={false} axisLine={{ stroke: "var(--input)" }} interval="preserveStartEnd" minTickGap={12} />
           <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={36} />
           <ChartTooltip cursor={{ fill: "var(--muted)" }} content={<ChartTooltipContent />} />
-          <Bar dataKey={dataKey} fill={`var(--color-${dataKey})`} radius={[4, 4, 0, 0]} maxBarSize={22} />
+          <Bar dataKey={dataKey} fill={`var(--color-${dataKey})`} radius={[4, 4, 0, 0]} maxBarSize={22} className="cursor-pointer" onClick={(d: { payload?: { month: string } }) => d.payload && navigate({ to: "/app/projects", search: { ...base, sm: d.payload.month, show: dataKey === "participants" ? "trained" : undefined } })} />
         </BarChart>
       </ChartContainer>
     </div>
@@ -223,61 +153,116 @@ export function Panel({ id, title, hint, action, className = "", children }: { i
   );
 }
 
-/** Ranked rows with a share bar: used for clients and partner vendors. */
-function RankedList({ rows, empty, onSelect }: { rows: { key: string; label: string; sub: string; value: number; display: string }[]; empty: string; onSelect?: ((key: string) => void) | undefined }) {
+/** Ranked rows with a share bar; each opens its projects. */
+function RankedList({ rows, empty }: { rows: { key: string; label: string; sub: string; value: number; display: string; view: ProjectView }[]; empty: string }) {
   if (rows.length === 0) return <p className="rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">{empty}</p>;
   const max = Math.max(...rows.map((r) => r.value), 1);
   return (
     <ol className="space-y-2.5">
       {rows.map((r) => (
         <li key={r.key}>
-          <button type="button" disabled={!onSelect} onClick={() => onSelect?.(r.key)} className="block w-full rounded-md px-1 py-0.5 text-left enabled:hover:bg-muted">
+          <Drill view={r.view} on={r.value > 0} className="px-1 py-0.5">
             <div className="flex items-baseline gap-2 text-sm">
               <span className="min-w-0 flex-1 truncate font-medium">{r.label}</span>
               <span className="shrink-0 font-semibold tabular-nums">{r.display}</span>
             </div>
-            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-brand" style={{ width: `${Math.max(3, (r.value / max) * 100)}%` }} /></div>
+            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-brand" style={{ width: r.value ? `${Math.max(3, (r.value / max) * 100)}%` : 0 }} /></div>
             <div className="mt-0.5 text-[11px] text-muted-foreground">{r.sub}</div>
-          </button>
+          </Drill>
         </li>
       ))}
     </ol>
   );
 }
 
-/** Clients by total project cost, with project counts. Clicking one filters the dashboard. */
-export function ClientsPanel({ projects, onSelect, n = 6 }: { projects: Project[]; onSelect?: (client: string) => void; n?: number }) {
+/** Clients by total project cost, with project counts. */
+export function ClientsPanel({ projects, base = {}, n = 6 }: { projects: Project[]; base?: ProjectView; n?: number }) {
   const rows = distinctClients(projects)
     .map((name) => {
       const ps = projects.filter((p) => clientKey(p.client_name) === clientKey(name));
       const cost = ps.reduce((a, p) => a + Number(p.total_cost), 0);
-      return { key: name, label: name, value: cost || ps.length, display: cost ? inrCompact(cost) : `${ps.length}`, sub: `${ps.length} project${ps.length === 1 ? "" : "s"}${cost ? "" : " · no cost recorded"}` };
+      return { key: name, label: name, view: { ...base, c: name }, value: cost || ps.length, display: cost ? inrCompact(cost) : `${ps.length}`, sub: `${ps.length} project${ps.length === 1 ? "" : "s"}${cost ? "" : " · no cost recorded"}` };
     })
     .sort((a, b) => b.value - a.value)
     .slice(0, n);
   const missing = projects.filter((p) => !p.client_name?.trim()).length;
   return (
     <>
-      <RankedList rows={rows} empty="No client recorded yet. Add it under Client / Department when editing a project." onSelect={onSelect} />
+      <RankedList rows={rows} empty="No client recorded yet. Add it under Client / Department when editing a project." />
       {missing > 0 && rows.length > 0 && <p className="mt-3 text-[11px] text-muted-foreground">{missing} project{missing === 1 ? " has" : "s have"} no client recorded.</p>}
     </>
   );
 }
 
-/** Partner vendors by number of projects, with the total work order value where given. */
-export function VendorsPanel({ projects, n = 6 }: { projects: Project[]; n?: number }) {
-  const m = new Map<string, { label: string; projects: Set<string>; amount: number }>();
+/** Partner vendors by the total cost of the projects they work on, with the total work order value where given. */
+export function VendorsPanel({ projects, base = {}, n = 6 }: { projects: Project[]; base?: ProjectView; n?: number }) {
+  const m = new Map<string, { label: string; projects: Set<string>; cost: number; amount: number }>();
   for (const p of projects)
     for (const v of p.partner_vendors ?? []) {
       const k = clientKey(v.name);
-      const row = m.get(k) ?? { label: v.name.trim(), projects: new Set<string>(), amount: 0 };
+      const row = m.get(k) ?? { label: v.name.trim(), projects: new Set<string>(), cost: 0, amount: 0 };
+      if (!row.projects.has(p.id)) row.cost += Number(p.total_cost);
       row.projects.add(p.id);
       row.amount += v.amount ?? 0;
       m.set(k, row);
     }
   const rows = [...m.entries()]
-    .map(([key, r]) => ({ key, label: r.label, value: r.projects.size, display: `${r.projects.size}`, sub: `${r.projects.size} project${r.projects.size === 1 ? "" : "s"}${r.amount ? ` · work orders ${inrCompact(r.amount)}` : ""}` }))
+    .map(([key, r]) => ({ key, label: r.label, view: { ...base, vendor: r.label }, value: r.cost || r.projects.size, display: r.cost ? inrCompact(r.cost) : `${r.projects.size}`, sub: `${r.projects.size} project${r.projects.size === 1 ? "" : "s"}${r.amount ? ` · work orders ${inrCompact(r.amount)}` : ""}` }))
     .sort((a, b) => b.value - a.value || a.label.localeCompare(b.label))
     .slice(0, n);
   return <RankedList rows={rows} empty="No partner vendors recorded yet. Add them in the Financials step when editing a project." />;
+}
+
+/** How the projects spread across cost bands, costliest band first. */
+export function SizePanel({ projects, verticals, base = {} }: { projects: Project[]; verticals: Vertical[]; base?: ProjectView }) {
+  if (!projects.length) return <p className="py-8 text-center text-sm text-muted-foreground">No projects in this view.</p>;
+  const rows = SIZE_BANDS.map((b) => {
+    const ps = applyView(projects, { show: b.key }, verticals);
+    const cost = ps.reduce((a, p) => a + Number(p.total_cost), 0);
+    return { key: b.key, label: b.label, value: ps.length, display: `${ps.length}`, sub: cost ? `${inrCompact(cost)} in total` : "—", view: { ...base, show: b.key } };
+  }).filter((r) => r.value > 0 || r.key !== "size-0");
+  return <RankedList rows={rows} empty="" />;
+}
+
+/** The projects with the most money still to come in. */
+export function PendingPanel({ projects, verticals, base = {}, n = 5 }: { projects: Project[]; verticals: Vertical[]; base?: ProjectView; n?: number }) {
+  const all = projects.filter((p) => yetToReceive(p) > 0).sort((a, b) => yetToReceive(b) - yetToReceive(a));
+  if (!all.length) return <p className="py-8 text-center text-sm text-muted-foreground">Nothing is waiting to be received.</p>;
+  return (
+    <>
+      <ol className="space-y-1">
+        {all.slice(0, n).map((p) => (
+          <li key={p.id}>
+            <Link to="/app/projects/$id" params={{ id: p.id }} className="block rounded-lg px-1 py-1.5 transition-colors hover:bg-muted/50">
+              <div className="flex items-baseline gap-3 text-sm">
+                <span className="line-clamp-2 min-w-0 flex-1 font-medium">{p.name}</span>
+                <span className="shrink-0 font-semibold tabular-nums" title={inr(yetToReceive(p))}>{inrCompact(yetToReceive(p))}</span>
+              </div>
+              <div className="text-[11px] text-muted-foreground">{verticals.find((v) => v.id === p.vertical_id)?.name ?? "—"} · {p.status}</div>
+            </Link>
+          </li>
+        ))}
+      </ol>
+      {all.length > n && <Drill view={{ ...base, show: "due" }} hover="hover:underline" className="mt-2 px-1 text-xs font-medium text-brand">See all {all.length} projects</Drill>}
+    </>
+  );
+}
+
+/** The headline findings as short sentences, each opening its projects. */
+export function KeyPoints({ projects, verticals, base = {} }: { projects: Project[]; verticals: Vertical[]; base?: ProjectView }) {
+  const points = keyPoints(projects, verticals);
+  if (!points.length) return null;
+  return (
+    <ul className="grid overflow-hidden rounded-xl border bg-card shadow-sm sm:grid-cols-2">
+      {points.map((k) => (
+        <li key={k.key} className="-mb-px -mr-px border-b border-r">
+          <Drill view={{ ...base, ...k.view }} className="!flex h-full items-center gap-4 !rounded-none px-5 py-3.5">
+            <span className="w-28 shrink-0 font-serif text-lg font-semibold leading-tight tabular-nums text-primary">{k.figure}</span>
+            <span className="min-w-0 flex-1 text-sm">{k.text}</span>
+            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+          </Drill>
+        </li>
+      ))}
+    </ul>
+  );
 }

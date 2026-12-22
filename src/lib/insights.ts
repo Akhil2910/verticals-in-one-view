@@ -10,29 +10,21 @@ export const dueDate = (p: Pick<Project, "expected_completion" | "end_date">) =>
 export type Attention = {
   overdue: Project[];
   duesOnCompleted: Project[];
-  withIssues: Project[];
-  stale: Project[];
   dueSoon: Project[];
 };
 
-/** Things an official should look at, as of `today`. */
-export function attention(projects: Project[], today = new Date(), staleDays = 30, soonDays = 60): Attention {
+/** Projects behind the due-date and payment headline figures, as of `today`. */
+export function attention(projects: Project[], today = new Date(), soonDays = 60): Attention {
   const t = iso(today);
   const soon = iso(new Date(today.getTime() + soonDays * DAY));
-  const staleBefore = new Date(today.getTime() - staleDays * DAY).toISOString();
   const open = projects.filter((p) => p.status !== "Completed");
   const byDue = (a: Project, b: Project) => (dueDate(a) ?? "").localeCompare(dueDate(b) ?? "");
   return {
     overdue: open.filter((p) => p.status === "Ongoing" && dueDate(p) && dueDate(p)! < t).sort(byDue),
     duesOnCompleted: projects.filter((p) => p.status === "Completed" && yetToReceive(p) > 0).sort((a, b) => yetToReceive(b) - yetToReceive(a)),
-    withIssues: open.filter((p) => isMeaningful(p.issues)),
-    stale: open.filter((p) => p.updated_at < staleBefore).sort((a, b) => a.updated_at.localeCompare(b.updated_at)),
     dueSoon: open.filter((p) => p.status === "Ongoing" && dueDate(p) && dueDate(p)! >= t && dueDate(p)! <= soon).sort(byDue),
   };
 }
-
-/** Free-text fields often hold "NA", "-", "nil" etc. Those don't count as an issue. */
-export const isMeaningful = (s: string | null) => !!s && !/^\s*(n\/?a|nil|none|no|-+|—|\.)?\s*$/i.test(s);
 
 /** Indian financial year (April–March) containing a date, e.g. "2026-27". */
 export function fyOf(date: string) {
@@ -95,11 +87,26 @@ export function distinctClients(projects: Pick<Project, "client_name">[]) {
 /** Same normalisation, for comparing a project's client with a selected one. */
 export const clientKey = (s: string | null | undefined) => (s ?? "").trim().replace(/\s+/g, " ").toLowerCase();
 
+/** Verticals by the total cost of their projects, highest first. Equal totals (often zero) go by number of projects. */
+export function byTotalCost<V extends { id: string }>(verticals: V[], projects: Pick<Project, "vertical_id" | "total_cost">[]) {
+  return verticals
+    .map((v) => {
+      const ps = projects.filter((p) => p.vertical_id === v.id);
+      return { v, n: ps.length, cost: ps.reduce((a, p) => a + Number(p.total_cost), 0) };
+    })
+    .sort((a, b) => b.cost - a.cost || b.n - a.n)
+    .map((r) => r.v);
+}
+
 export const totalParticipants = (projects: Project[]) => projects.reduce((a, p) => a + (p.participants ?? 0), 0);
+
+/** Ongoing projects whose physical progress applies. */
+export const measuredProgress = (projects: Project[], verticals: Pick<Vertical, "id" | "name">[]) =>
+  projects.filter((p) => p.status === "Ongoing" && !progressNotApplicable(p, verticals.find((v) => v.id === p.vertical_id)?.name ?? ""));
 
 /** Mean physical progress of ongoing work, leaving out projects where progress doesn't apply. */
 export function averageProgress(projects: Project[], verticals: Pick<Vertical, "id" | "name">[]) {
-  const measured = projects.filter((p) => p.status === "Ongoing" && !progressNotApplicable(p, verticals.find((v) => v.id === p.vertical_id)?.name ?? ""));
+  const measured = measuredProgress(projects, verticals);
   const sum = measured.reduce((a, p) => a + Number(p.physical_progress), 0);
   return { percent: measured.length ? Math.round(sum / measured.length) : null, projects: measured.length };
 }
@@ -118,24 +125,4 @@ export function byFinancialYear(projects: Project[]) {
     m.set(fy, row);
   }
   return [...m.values()].sort((a, b) => a.fy.localeCompare(b.fy));
-}
-
-/** The details the dashboard depends on, and whether a project has each one filled in. */
-export const COMPLETENESS_FIELDS: { key: string; label: string; has: (p: Project) => boolean }[] = [
-  { key: "start", label: "Start date", has: (p) => !!p.start_date },
-  { key: "end", label: "End date", has: (p) => !!dueDate(p) },
-  { key: "cost", label: "Project cost", has: (p) => Number(p.total_cost) > 0 },
-  { key: "client", label: "Client", has: (p) => isMeaningful(p.client_name) },
-  { key: "head", label: "Project head", has: (p) => isMeaningful(p.project_head) },
-];
-
-/** Share of projects (0–100) with each field filled, per vertical that has projects. */
-export function completeness<V extends { id: string }>(projects: Project[], verticals: V[]) {
-  return verticals
-    .map((v) => {
-      const ps = projects.filter((p) => p.vertical_id === v.id);
-      return { vertical: v, count: ps.length, fields: COMPLETENESS_FIELDS.map((f) => (ps.length ? Math.round((ps.filter(f.has).length / ps.length) * 100) : 0)) };
-    })
-    .filter((r) => r.count > 0)
-    .sort((a, b) => b.count - a.count);
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { expenditureHeads, missingFiles, totalHours } from "./data";
+import { expenditureProblem, missingFiles, totalExpenditure, totalHours } from "./data";
 import { isPublicRecord } from "./types";
 
 describe("files anyone can open", () => {
@@ -18,8 +18,11 @@ describe("files required before an update", () => {
 
 describe("expenditure heads", () => {
   it("adds man-hour cost, travel, equipment and miscellaneous", () => {
-    const p = { man_hours: [{ role: "Engineer", hours: 40, amount: 20000 }, { role: "Trainer", hours: 7.5, amount: null }], travel_expenses: 500, equipment_expenses: 300, misc_expenses: 200 };
-    expect(expenditureHeads(p)).toBe(21000);
+    const p = { man_hours: [{ role: "Engineer", hours: 40, amount: 20000 }, { role: "Trainer", hours: 7.5, amount: null }], travel_expenses: 500, equipment_expenses: 300, other_expenses: [{ name: "Venue hire", amount: 200 }] };
+    expect(totalExpenditure(p)).toBe(21000);
+    expect(expenditureProblem({ ...p, total_cost: 21000 })).toBeNull();
+    expect(expenditureProblem({ ...p, total_cost: 20000 })).toMatch(/₹1,000 more than the project cost/);
+    expect(expenditureProblem({ ...p, total_cost: 0 })).toMatch(/Enter the total project cost first/);
     expect(totalHours(p)).toBe(47.5);
   });
 });
