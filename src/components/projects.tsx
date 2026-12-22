@@ -80,7 +80,7 @@ export function Stats({ projects, base = {} }: { projects: Project[]; base?: Pro
             {statusRows.map(([label, n]) => (
               <Drill key={label} view={{ ...base, status: label }} on={n > 0} className="-m-1.5 p-1.5">
                 <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <span className={`h-2 w-2 rounded-full ${STATUS_STYLE[label]!.dot}`} />
+                  <span className={`h-2 w-2 shrink-0 rounded-full ${STATUS_STYLE[label]!.dot}`} />
                   {label}
                 </dt>
                 <dd className="mt-0.5 text-xl font-semibold tabular-nums">{n}</dd>

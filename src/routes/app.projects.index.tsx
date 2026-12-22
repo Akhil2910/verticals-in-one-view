@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { LayoutDashboard, Plus, X } from "lucide-react";
+import { LayoutDashboard, X } from "lucide-react";
 import { PageHeader, ProjectsTable } from "@/components/projects";
 import { Button } from "@/components/ui/button";
 import { inrCompact, projectsQuery, totals, verticalsQuery } from "@/lib/data";
@@ -29,7 +29,6 @@ function AllProjects() {
     <div className="space-y-6">
       <PageHeader eyebrow={head ? "My vertical" : "All verticals"} title={labels.length ? "Projects" : "All projects"} description={`${projects.length} project${projects.length === 1 ? "" : "s"}, total cost ${inrCompact(totals(projects).cost)}. Costliest first; click a column to sort by it instead.`}>
         <Button asChild variant="outline" className="h-9">{head ? <Link to="/app/vertical"><LayoutDashboard className="h-4 w-4" />My vertical</Link> : <Link to="/app/dashboard"><LayoutDashboard className="h-4 w-4" />Dashboard</Link>}</Button>
-        {me.role === "admin" && <Button asChild className="h-9"><Link to="/app/projects/new"><Plus className="h-4 w-4" />Add project</Link></Button>}
       </PageHeader>
       {labels.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 text-sm">

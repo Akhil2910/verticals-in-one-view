@@ -1,11 +1,12 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { ChevronDown, FileText, Plus } from "lucide-react";
+import { ChevronDown, FileText } from "lucide-react";
 import { Stats } from "@/components/projects";
 import { YearOnYear } from "@/components/analytics";
+import { CostByVertical } from "@/components/dashboard-charts";
 import { FilterBar } from "@/components/dashboard-filters";
-import { ClientsPanel, DeadlinesPanel, InsightStrip, KeyPoints, Panel, RecentActivity, SchedulePanel, SizePanel, TopProjects, TrendChart, VendorsPanel } from "@/components/insights";
+import { ClientsPanel, DeadlinesPanel, InsightStrip, Panel, PaymentPanel, RecentActivity, SchedulePanel, SizePanel, TopProjects, TrendChart, VendorsPanel } from "@/components/insights";
 import { RoomToday } from "@/components/room-today";
 import { VerticalPerformance } from "@/components/vertical-performance";
 import { Button } from "@/components/ui/button";
@@ -28,7 +29,6 @@ function Dashboard() {
   const { data: all } = useSuspenseQuery(projectsQuery);
   const { data: verticals } = useSuspenseQuery(verticalsQuery);
   const filters = Route.useSearch();
-  const { me } = Route.useRouteContext();
   const navigate = Route.useNavigate();
   const setFilters = (patch: Partial<DashboardFilters>) => navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true });
 
@@ -37,6 +37,7 @@ function Dashboard() {
   const years = useMemo(() => financialYears(all), [all]);
   const clients = useMemo(() => distinctClients(all), [all]);
   const attention = useMemo(() => findAttention(projects), [projects]);
+  const severalVerticals = new Set(projects.filter((p) => Number(p.total_cost) > 0).map((p) => p.vertical_id)).size > 1;
   const range = period(filters);
   const shownVerticals = filters.v ? verticals.filter((v) => v.id === filters.v) : verticals;
   const scope = [filters.v ? (verticals.find((v) => v.id === filters.v)?.name ?? "One vertical") : "All verticals", filters.c].filter(Boolean).join(" · ");
@@ -54,7 +55,6 @@ function Dashboard() {
           <Button asChild variant="outline" size="sm">
             <Link to="/app/report" search={{ v: filters.v, status: filters.status }}><FileText className="h-4 w-4" />Report for this view</Link>
           </Button>
-          {me.role === "admin" && <Button asChild size="sm"><Link to="/app/projects/new" search={{ v: filters.v }}><Plus className="h-4 w-4" />Add project</Link></Button>}
         </div>
       </div>
 
@@ -66,7 +66,11 @@ function Dashboard() {
           <Stats projects={projects} base={filters} />
           <InsightStrip projects={projects} verticals={verticals} attention={attention} base={filters} />
         </div>
-        <KeyPoints projects={projects} verticals={verticals} base={filters} />
+        <div className={`grid grid-cols-1 gap-3 md:grid-cols-2 ${severalVerticals ? "xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1.3fr)_minmax(0,0.85fr)]" : ""}`}>
+          {severalVerticals && <CostByVertical projects={projects} verticals={verticals} base={filters} />}
+          <YearOnYear projects={projects} base={filters} className={`min-w-0 ${severalVerticals ? "md:order-last md:col-span-2 xl:order-none xl:col-span-1" : ""}`} />
+          <PaymentPanel projects={projects} verticals={verticals} base={filters} />
+        </div>
       </section>
 
       <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">
@@ -81,8 +85,7 @@ function Dashboard() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)]">
-        <Panel title="Year on year" hint="By the financial year in which work began." className="min-w-0 md:col-span-2 xl:col-span-1"><YearOnYear projects={projects} base={filters} /></Panel>
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <Panel title="Projects by cost" hint="Number of projects in each cost range."><SizePanel projects={projects} verticals={verticals} base={filters} /></Panel>
         <Panel title="Top clients" hint="By total project cost."><ClientsPanel projects={projects} base={filters} /></Panel>
       </div>

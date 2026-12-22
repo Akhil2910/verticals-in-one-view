@@ -1,8 +1,8 @@
 // What a click on a dashboard figure opens: the project list narrowed to exactly the projects
 // behind that figure. Lives in the URL of /app/projects, on top of the dashboard's own filters.
-import { inrCompact, pct, yetToReceive, type Project, type Vertical } from "./data";
+import { yetToReceive, type Project, type Vertical } from "./data";
 import { applyFilters, parseFilters, periodLabel, type DashboardFilters } from "./filters";
-import { attention, byTotalCost, clientKey, distinctClients, fyOf, measuredProgress, monthLabel, schedule } from "./insights";
+import { attention, clientKey, fyOf, measuredProgress, monthLabel, schedule } from "./insights";
 
 const cost = (p: Project) => Number(p.total_cost);
 const CRORE = 1e7;
@@ -23,6 +23,8 @@ const SHOWS = new Map<string, { label: string; pick: Pick }>([
   ["received", { label: "Money received", pick: (ps) => ps.filter((p) => Number(p.amount_received) > 0) }],
   ["due", { label: "Money yet to be received", pick: (ps) => ps.filter((p) => yetToReceive(p) > 0) }],
   ["unpaid", { label: "Nothing received yet", pick: (ps) => ps.filter((p) => cost(p) > 0 && Number(p.amount_received) <= 0) }],
+  ["paid-full", { label: "Fully received", pick: (ps) => ps.filter((p) => cost(p) > 0 && Number(p.amount_received) >= cost(p)) }],
+  ["paid-part", { label: "Partly received", pick: (ps) => ps.filter((p) => Number(p.amount_received) > 0 && Number(p.amount_received) < cost(p)) }],
   ["spent", { label: "With expenditure", pick: (ps) => ps.filter((p) => Number(p.expenditure) > 0) }],
   ["trained", { label: "With people trained", pick: (ps) => ps.filter((p) => (p.participants ?? 0) > 0) }],
   ["progress", { label: "Ongoing, progress measured", pick: measuredProgress }],
@@ -82,33 +84,4 @@ export function viewLabels(view: ProjectView, verticals: Vertical[]) {
     period !== "All time" && `Active in ${period}`,
     view.q && `Search: ${view.q}`,
   ].filter((x): x is string => !!x);
-}
-
-export type KeyPoint = { key: string; figure: string; text: string; view: ProjectView };
-
-/** The few sentences a head of institute would want first. Only those the figures support. */
-export function keyPoints(projects: Project[], verticals: Vertical[]): KeyPoint[] {
-  const sum = (ps: Project[], f: (p: Project) => number = cost) => ps.reduce((a, p) => a + f(p), 0);
-  const total = sum(projects);
-  if (!total) return [];
-  const share = (n: number) => { const s = pct(n, total); return n > 0 && s === 0 ? "<1%" : `${s}%`; };
-  const many = (n: number) => `${n} project${n === 1 ? "" : "s"}`;
-  const out: KeyPoint[] = [];
-
-  const top = byTotalCost(verticals, projects)[0];
-  if (top && new Set(projects.map((p) => p.vertical_id)).size > 1) {
-    const ps = projects.filter((p) => p.vertical_id === top.id);
-    out.push({ key: "vertical", figure: share(sum(ps)), text: `of total cost is in ${top.name} (${inrCompact(sum(ps))})`, view: { v: top.id } });
-  }
-  const costed = projects.filter((p) => cost(p) > 0).sort((a, b) => cost(b) - cost(a));
-  if (costed.length > 5) out.push({ key: "largest", figure: share(sum(costed.slice(0, 5))), text: `of total cost is in the 5 largest of ${many(costed.length)}`, view: { show: "costed" } });
-
-  const client = distinctClients(projects)
-    .map((name) => ({ name, value: sum(projects.filter((p) => clientKey(p.client_name) === clientKey(name))) }))
-    .sort((a, b) => b.value - a.value)[0];
-  if (client?.value) out.push({ key: "client", figure: share(client.value), text: `of total cost comes from ${client.name}, the largest client`, view: { c: client.name } });
-
-  const unpaid = costed.filter((p) => Number(p.amount_received) <= 0);
-  if (unpaid.length) out.push({ key: "unpaid", figure: inrCompact(sum(unpaid)), text: `is the cost of ${many(unpaid.length)} where nothing has been received yet`, view: { show: "unpaid" } });
-  return out;
 }

@@ -1,11 +1,10 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Plus } from "lucide-react";
+
 import { DateRangeFilter } from "@/components/date-range-filter";
 import { RoomToday } from "@/components/room-today";
 import { PageHeader, ProjectsTable, SectionTitle, Stats } from "@/components/projects";
-import { Button } from "@/components/ui/button";
 import { inDateRange, projectsQuery, verticalsQuery } from "@/lib/data";
 
 export const Route = createFileRoute("/app/vertical")({
@@ -26,7 +25,6 @@ function MyVertical() {
     <div className="space-y-8">
       <PageHeader eyebrow="My vertical" title={vName} description="Projects and programmes you record for this vertical.">
         <DateRangeFilter from={range.from} to={range.to} onChange={(from, to) => setRange({ from, to })} />
-        {me.verticalId && <Button asChild className="h-10"><Link to="/app/projects/new"><Plus className="h-4 w-4" />Add project</Link></Button>}
       </PageHeader>
       <Stats projects={mine} base={{ from: range.from || undefined, to: range.to || undefined }} />
       <RoomToday />

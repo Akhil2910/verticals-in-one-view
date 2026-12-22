@@ -1,9 +1,11 @@
 import { useNavigate } from "@tanstack/react-router";
 import { Cell, Label, Pie, PieChart, Tooltip } from "recharts";
 import { CircleDot, Layers, Wallet } from "lucide-react";
-import { inrCompact, pct, totals, type Project, type Vertical } from "@/lib/data";
+import { inCrores, inrCompact, pct, totals, type Project, type Vertical } from "@/lib/data";
 import type { ProjectView } from "@/lib/drill";
+import { byTotalCost } from "@/lib/insights";
 import { verticalStyle } from "@/lib/vertical-style";
+import { Panel } from "./insights";
 import { STATUS_STYLE, STATUSES } from "./projects";
 
 type Slice = { key: string; label: string; value: number; color: string };
@@ -18,20 +20,22 @@ function Donut({
   centerLabel,
   format = (n) => n.toLocaleString("en-IN"),
   onSelect,
+  small = false,
 }: {
   slices: Slice[];
   center: string;
   centerLabel: string;
   format?: (n: number) => string;
   onSelect?: ((key: string) => void) | undefined;
+  small?: boolean;
 }) {
   const shown = slices.filter((s) => s.value > 0);
   const total = shown.reduce((a, s) => a + s.value, 0);
   if (total === 0) return <div className="flex h-44 items-center justify-center text-sm text-muted-foreground">Nothing in this view.</div>;
   return (
     <div className="flex flex-wrap items-center gap-4">
-      <div className="relative h-40 w-40 shrink-0">
-        <PieChart width={160} height={160}>
+      <div className="relative shrink-0">
+        <PieChart width={small ? 132 : 160} height={small ? 132 : 160}>
           <Tooltip
             cursor={false}
             content={({ payload }) =>
@@ -46,8 +50,8 @@ function Donut({
             data={shown}
             dataKey="value"
             nameKey="label"
-            innerRadius={50}
-            outerRadius={76}
+            innerRadius={small ? 42 : 50}
+            outerRadius={small ? 64 : 76}
             strokeWidth={2}
             stroke="var(--card)"
             paddingAngle={shown.length > 1 ? 1.5 : 0}
@@ -69,7 +73,7 @@ function Donut({
           </Pie>
         </PieChart>
       </div>
-      <ul className="min-w-40 flex-1 space-y-1.5 text-xs">
+      <ul className={`${small ? "min-w-52" : "min-w-40"} flex-1 space-y-1.5 text-xs`}>
         {shown.map((s) => (
           <li key={s.key}>
             <button
@@ -79,7 +83,7 @@ function Donut({
               className="flex w-full items-center gap-2 rounded px-1 py-0.5 text-left enabled:hover:bg-muted"
             >
               <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: s.color }} />
-              <span className="min-w-0 flex-1 truncate">{s.label}</span>
+              <span className="min-w-0 flex-1 leading-tight">{s.label}</span>
               <span className="font-medium tabular-nums">{format(s.value)}</span>
               <span className="w-9 text-right tabular-nums text-muted-foreground">{pct(s.value, total)}%</span>
             </button>
@@ -102,6 +106,17 @@ function ChartCard({ title, subtitle, icon: Icon, tone, className = "", children
       </div>
       <div className="flex flex-1 items-center">{children}</div>
     </div>
+  );
+}
+
+/** Where the money is: each vertical's share of total project cost. */
+export function CostByVertical({ projects, verticals, base = {} }: { projects: Project[]; verticals: Vertical[]; base?: ProjectView }) {
+  const navigate = useNavigate();
+  const slices: Slice[] = byTotalCost(verticals, projects).map((v) => ({ key: v.id, label: v.name, value: projects.reduce((a, p) => a + (p.vertical_id === v.id ? Number(p.total_cost) : 0), 0), color: verticalStyle(v, verticals).color }));
+  return (
+    <Panel title="Cost by vertical" hint="Share of total project cost, ₹ Crores." className="min-w-0">
+      <Donut small slices={slices} center={inCrores(totals(projects).cost)} centerLabel="₹ Crores" format={(n) => inCrores(n)} onSelect={(v) => navigate({ to: "/app/projects", search: { ...base, v } })} />
+    </Panel>
   );
 }
 

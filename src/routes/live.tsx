@@ -33,7 +33,10 @@ const wrap = "mx-auto w-full max-w-[1500px] px-5 sm:px-10";
 function LivePage() {
   const { data, dataUpdatedAt, isError } = useSuspenseQuery(liveQuery);
   const logos = (list: LivePicture[]): Partner[] => list.map((p) => ({ name: p.title, logo: `/api/records/${p.id}` }));
-  const partners = [...PARTNERS, ...logos(data.partners)];
+  // A logo uploaded under the name of a listed partner takes that partner's place.
+  const added = logos(data.partners);
+  const same = (a: Partner, b: Partner) => a.name.trim().toLowerCase() === b.name.trim().toLowerCase();
+  const partners = [...PARTNERS.map((p) => added.find((a) => same(a, p)) ?? p), ...added.filter((a) => !PARTNERS.some((p) => same(a, p)))];
   const active = data.verticals.filter((v) => v.projects > 0);
   const figures: { value: number; label: string; search?: { status: string } }[] = [
     { value: data.projects, label: "Projects & programmes" },
@@ -85,7 +88,7 @@ function LivePage() {
         </Section>
 
         <Section title="Our partners">
-          <ul className={logoGrid}>{partners.map((p) => <PartnerCard key={p.logo} p={p} />)}</ul>
+          <ul className={logoGrid}>{partners.map((p) => <PartnerCard key={p.logo ?? p.name} p={p} />)}</ul>
         </Section>
 
         <Section title="MoUs and agreements">
@@ -244,7 +247,8 @@ function PartnerCard({ p }: { p: Partner }) {
   const [failed, setFailed] = useState(false);
   return (
     <li className={logoTile}>
-      {!failed && <img src={p.logo} alt="" loading="lazy" onError={() => setFailed(true)} className={`h-14 w-full object-contain ${p.dark ? "rounded bg-primary p-1" : ""}`} />}
+      {!p.logo && <span aria-hidden className="flex h-14 w-full items-center justify-center font-serif text-lg font-bold leading-none text-primary">{p.name}</span>}
+      {p.logo && !failed && <img src={p.logo} alt="" loading="lazy" onError={() => setFailed(true)} className={`h-14 w-full object-contain ${p.dark ? "rounded bg-primary p-1" : ""}`} />}
       <span className={logoName}>{p.name}</span>
     </li>
   );

@@ -1,4 +1,4 @@
-import { createFileRoute, Link, Outlet, redirect, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, redirect, useLocation, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Archive, CalendarClock, ExternalLink, LayoutDashboard, FolderKanban, MonitorPlay, Layers, List, Users, FileText, KeyRound, LogOut, Menu, Plus, X } from "lucide-react";
@@ -59,14 +59,18 @@ function AppLayout() {
 
   const isHead = me.role === "vertical_head";
   const isAdmin = me.role === "admin";
+  // The vertical being looked at, if any, is already chosen in the new project form.
+  const at = useLocation();
+  const inVertical = at.pathname.match(/^\/app\/verticals\/([^/]+)/)?.[1] ?? (at.pathname === "/app/dashboard" ? (at.search as { v?: string }).v : undefined);
+  const canAdd = isAdmin || (isHead && !!me.verticalId);
   // The verticals list is the only one that grows, so it comes last and never pushes the menu out of reach.
   const nav = (
     <nav className="space-y-5" onClick={() => setOpen(false)}>
+      {canAdd && <Link to="/app/projects/new" search={{ v: inVertical }} className="flex items-center justify-center gap-2 rounded-lg bg-white px-3 py-2.5 text-sm font-semibold text-primary shadow-sm transition-colors hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"><Plus className="h-4 w-4" />Add project</Link>}
       <NavGroup title="Projects">
         {isHead && <Link to="/app/vertical" className={linkCls} activeProps={activeCls}><FolderKanban className="h-4 w-4" />My projects</Link>}
         {!isHead && <Link to="/app/dashboard" className={linkCls} activeProps={activeCls}><LayoutDashboard className="h-4 w-4" />Dashboard</Link>}
         {!isHead && <Link to="/app/projects" activeOptions={{ exact: true, includeSearch: false }} className={linkCls} activeProps={activeCls}><List className="h-4 w-4" />All projects</Link>}
-        {isAdmin && <Link to="/app/projects/new" className={linkCls} activeProps={activeCls}><Plus className="h-4 w-4" />New project</Link>}
         <Link to="/app/report" className={linkCls} activeProps={activeCls}><FileText className="h-4 w-4" />Project reports</Link>
       </NavGroup>
       <NavGroup title="Institute">
@@ -90,7 +94,7 @@ function AppLayout() {
               className="flex items-start gap-3 rounded-lg px-3 py-1.5 text-[13px] leading-snug text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
               activeProps={activeCls}
             >
-              <span className="mx-1 mt-[5px] h-2 w-2 shrink-0 rounded-full" style={{ background: verticalStyle(v, verticals.data).color }} />
+              <span className="mx-1 mt-[5px] h-2 w-2 shrink-0 rounded-full ring-1 ring-white/35" style={{ background: verticalStyle(v, verticals.data).color }} />
               <span className="min-w-0 flex-1">{v.name}</span>
               <span className={`tabular-nums text-xs leading-[18px] ${countFor(v.id) ? "font-semibold text-sidebar-primary" : "text-sidebar-foreground/40"}`}>{countFor(v.id)}</span>
             </Link>
@@ -133,7 +137,8 @@ function AppLayout() {
 
       <header className="no-print sticky top-0 z-20 flex h-14 items-center gap-3 border-b bg-card/80 px-4 backdrop-blur lg:hidden">
         <button onClick={() => setOpen(true)} aria-label="Open menu"><Menu className="h-5 w-5" /></button>
-        <span className="font-serif font-bold">Program Monitoring Center</span>
+        <span className="min-w-0 truncate font-serif font-bold">Program Monitoring Center</span>
+        {canAdd && <Link to="/app/projects/new" search={{ v: inVertical }} className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-md bg-primary px-2.5 py-1.5 text-xs font-semibold text-primary-foreground"><Plus className="h-4 w-4" />Add project</Link>}
       </header>
       {/* App banner on every page (phones show the name in the header above instead). */}
       <div className="no-print hidden items-center justify-between gap-4 bg-gradient-to-r from-sidebar via-primary to-brand px-8 py-4 text-white lg:flex">

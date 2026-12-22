@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyView, keyPoints, parseView, SIZE_BANDS, viewLabels } from "./drill";
+import { applyView, parseView, SIZE_BANDS, viewLabels } from "./drill";
 import type { Project, Vertical } from "./types";
 
 let n = 0;
@@ -34,10 +34,8 @@ describe("project views", () => {
     expect(viewLabels(parseView({ show: "nonsense", sy: "x" }), verticals)).toEqual([]);
     expect(viewLabels(parseView({ show: "due", v: "b", sy: "2026-27" }), verticals)).toEqual(["Money yet to be received", "Beta", "Began in FY 2026-27"]);
   });
-  it("writes key points only from recorded costs", () => {
-    expect(keyPoints([p({})], verticals)).toEqual([]);
-    const k = keyPoints(list, verticals);
-    expect(k.map((x) => x.key)).toEqual(["vertical", "client", "unpaid"]);
-    expect(k[0]!.view).toEqual({ v: "a" });
+  it("puts every costed project in exactly one payment group", () => {
+    const ps = [p({ total_cost: 100, amount_received: 100 }), p({ total_cost: 100, amount_received: 40 }), p({ total_cost: 100 }), p({ total_cost: 0 })];
+    expect(["paid-full", "paid-part", "unpaid"].map((show) => applyView(ps, { show }, verticals).length)).toEqual([1, 1, 1]);
   });
 });

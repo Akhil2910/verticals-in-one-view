@@ -1,48 +1,50 @@
-// Analytics panels for the dashboard: year on year. Figures come from the pure functions in lib/insights.ts.
-import { Link } from "@tanstack/react-router";
+// Year on year chart for the dashboard. Figures come from the pure functions in lib/insights.ts.
+import { useState } from "react";
 import { inCrores, inr, pct, type Project } from "@/lib/data";
 import type { ProjectView } from "@/lib/drill";
 import { byFinancialYear } from "@/lib/insights";
+import { Columns } from "./columns";
+import { Panel, Toggle } from "./insights";
 
-const empty = (text: string) => <p className="rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">{text}</p>;
+const MEASURES = [["cost", "Cost"], ["projects", "Projects"], ["trained", "Trained"]] as const;
+const HINTS = { cost: "₹ Crores, by the year work began.", projects: "Projects started in each year.", trained: "People trained, by the year work began." };
 
-/** Projects started and their value per financial year, each measure with its own scale. */
-export function YearOnYear({ projects, base = {} }: { projects: Project[]; base?: ProjectView }) {
+/** One measure at a time, so every figure has a scale of its own. */
+export function YearOnYear({ projects, base = {}, className = "" }: { projects: Project[]; base?: ProjectView; className?: string }) {
+  const [by, setBy] = useState<(typeof MEASURES)[number][0]>("cost");
   const rows = byFinancialYear(projects);
-  if (!rows.length) return empty("No dated projects in this view.");
-  const maxCost = Math.max(...rows.map((r) => r.cost), 1);
+  const share = (a: number, b: number) => (a > 0 && pct(a, b) === 0 ? "<1%" : `${pct(a, b)}%`);
   return (
-    <div className="relative overflow-x-auto">
-      <table className="w-full min-w-[20rem] text-[13px]">
-        <thead>
-          <tr className="text-left text-xs text-muted-foreground">
-            <th className="pb-2 font-medium">Year</th>
-            <th className="pb-2 pr-4 text-right font-medium">Started</th>
-            <th className="w-[42%] pb-2 font-medium">Cost (₹ Crores)</th>
-            <th className="pb-2 text-right font-medium">Received</th>
-            <th className="pb-2 pl-3 text-right font-medium">Trained</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y">
-          {rows.map((r) => (
-            <tr key={r.fy} className="relative transition-colors hover:bg-muted/40">
-              <td className="py-1.5 pr-3 font-medium">
-                {/* The link covers the whole row. */}
-                <Link to="/app/projects" search={{ ...base, sy: r.fy }} title="See the projects" className="whitespace-nowrap after:absolute after:inset-0">FY {r.fy}</Link>
-              </td>
-              <td className="py-1.5 pr-4 text-right font-semibold tabular-nums">{r.projects}</td>
-              <td className="py-1.5 pr-3">
-                <div className="flex items-center gap-2">
-                  <div className="h-2 flex-1 rounded-full bg-muted">{r.cost > 0 && <div className="h-full rounded-full bg-spent" style={{ width: `${Math.max(3, (r.cost / maxCost) * 100)}%` }} />}</div>
-                  <span className="w-12 whitespace-nowrap text-right tabular-nums" title={inr(r.cost)}>{r.cost ? inCrores(r.cost) : "—"}</span>
-                </div>
-              </td>
-              <td className="py-1.5 text-right tabular-nums">{!r.cost ? "—" : r.received > 0 && pct(r.received, r.cost) === 0 ? "<1%" : `${pct(r.received, r.cost)}%`}</td>
-              <td className="py-1.5 text-right tabular-nums">{r.participants ? r.participants.toLocaleString("en-IN") : "—"}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <Panel title="Year on year" hint={HINTS[by]} className={className} action={<Toggle options={MEASURES} value={by} onChange={setBy} label="Measure" />}>
+      {rows.length === 0 ? (
+        <p className="rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">No dated projects in this view.</p>
+      ) : (
+        <>
+          <Columns
+            label={`Year on year: ${HINTS[by]}`}
+            items={rows.map((r) => {
+              const value = by === "cost" ? r.cost : by === "projects" ? r.projects : r.participants;
+              return {
+                key: r.fy,
+                label: `’${r.fy.slice(2)}`,
+                sub: by === "cost" && r.cost > 0 ? share(r.received, r.cost) : undefined,
+                view: { ...base, sy: r.fy, show: by === "cost" ? "costed" : by === "trained" ? "trained" : undefined },
+                value,
+                display: !value ? "—" : by === "cost" ? inCrores(value) : value.toLocaleString("en-IN"),
+                color: by === "cost" ? "var(--due)" : by === "projects" ? "var(--ongoing)" : "var(--spent)",
+                part: by === "cost" ? { value: r.received, color: "var(--received)" } : undefined,
+                title: `FY ${r.fy}: ${r.projects} started, cost ${inr(r.cost)}, received ${inr(r.received)}, ${r.participants.toLocaleString("en-IN")} trained`,
+              };
+            })}
+          />
+          {by === "cost" && (
+            <div className="mt-2 flex justify-center gap-4 text-[11px] text-muted-foreground">
+              <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-received" />Received (% below)</span>
+              <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-due" />Yet to receive</span>
+            </div>
+          )}
+        </>
+      )}
+    </Panel>
   );
 }
