@@ -34,14 +34,22 @@ export const projectQuery = (id: string) =>
 export const inr = (n: number | null | undefined) =>
   "₹" + Number(n ?? 0).toLocaleString("en-IN", { maximumFractionDigits: 2 });
 
-/** Short Indian-style amounts: ₹1.2 Cr, ₹45 L, ₹12K. Pair with `inr` in a title for the exact figure. */
-export const inrCompact = (n: number, digits = 1) => {
-  const a = Math.abs(n);
-  if (a >= 1e7) return `₹${+(n / 1e7).toFixed(digits)} Cr`;
-  if (a >= 1e5) return `₹${+(n / 1e5).toFixed(digits)} L`;
-  if (a >= 1e3) return `₹${+(n / 1e3).toFixed(digits)}K`;
-  return `₹${n}`;
+/**
+ * Amounts in lakhs or crores: ₹1.2 Crores, ₹45 Lakhs, ₹0.12 Lakhs. Only amounts under ₹1,000, which
+ * would round away to nothing, stay in rupees. Pair with `inr` in a title for the exact figure.
+ */
+export const inrCompact = (value: number | null | undefined) => {
+  const n = Number(value ?? 0);
+  if (Math.abs(n) < 1e3) return inr(n);
+  const lakhs = +(n / 1e5).toFixed(2);
+  const crores = Math.abs(lakhs) >= 100; // judged after rounding, so ₹99,99,999 is 1 Crore, not 100 Lakhs
+  const x = crores ? +(n / 1e7).toFixed(2) : lakhs;
+  return `₹${x} ${crores ? "Crore" : "Lakh"}${x === 1 ? "" : "s"}`;
 };
+
+/** Lakhs/crores with the exact rupees beside it, for a project's own record. */
+export const inrBoth = (value: number | null | undefined) =>
+  Math.abs(Number(value ?? 0)) < 1e3 ? inr(value) : `${inrCompact(value)} (${inr(value)})`;
 
 /** Totals shared by the summary panel, vertical cards and reports. */
 export const totals = (ps: Project[]) =>

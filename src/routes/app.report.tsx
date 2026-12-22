@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Printer } from "lucide-react";
 import { ProjectDetail, STATUSES, StatusBadge } from "@/components/projects";
 import { Button } from "@/components/ui/button";
-import { inr, pct, progressNotApplicable, projectsQuery, totals, verticalsQuery, yetToReceive, type Project } from "@/lib/data";
+import { inrCompact, pct, progressNotApplicable, projectsQuery, totals, verticalsQuery, yetToReceive, type Project } from "@/lib/data";
 
 export const Route = createFileRoute("/app/report")({
   head: () => ({ meta: [{ title: "Report · Program Monitoring Center" }] }),
@@ -77,9 +77,9 @@ function Report() {
         <Section n={1} title="Summary">
           <div className="grid grid-cols-2 gap-px overflow-hidden rounded-md border bg-border sm:grid-cols-4">
             <Figure k="Projects / programmes" v={String(t.count)} sub={`${t.ongoing} ongoing · ${t.completed} completed · ${t.onHold} on hold`} />
-            <Figure k="Total project cost" v={inr(t.cost)} />
-            <Figure k="Amount received" v={inr(t.received)} sub={`${pct(t.received, t.cost)}% of total cost`} />
-            <Figure k="Yet to be received" v={inr(t.pending)} sub={`Expenditure ${inr(t.expenditure)}`} />
+            <Figure k="Total project cost" v={inrCompact(t.cost)} />
+            <Figure k="Amount received" v={inrCompact(t.received)} sub={`${pct(t.received, t.cost)}% of total cost`} />
+            <Figure k="Yet to be received" v={inrCompact(t.pending)} sub={`Expenditure ${inrCompact(t.expenditure)}`} />
           </div>
         </Section>
 
@@ -93,9 +93,9 @@ function Report() {
                   <th className={`${th} text-right`}>Ongoing</th>
                   <th className={`${th} text-right`}>Completed</th>
                   <th className={`${th} text-right`}>On hold</th>
-                  <th className={`${th} text-right`}>Total cost (₹)</th>
-                  <th className={`${th} text-right`}>Received (₹)</th>
-                  <th className={`${th} text-right`}>Yet to receive (₹)</th>
+                  <th className={`${th} text-right`}>Total cost</th>
+                  <th className={`${th} text-right`}>Received</th>
+                  <th className={`${th} text-right`}>Yet to receive</th>
                 </tr>
               </thead>
               <tbody>
@@ -108,9 +108,9 @@ function Report() {
                       <td className={`${td} text-right`}>{vt.ongoing}</td>
                       <td className={`${td} text-right`}>{vt.completed}</td>
                       <td className={`${td} text-right`}>{vt.onHold}</td>
-                      <td className={`${td} text-right`}>{amount(vt.cost)}</td>
-                      <td className={`${td} text-right`}>{amount(vt.received)}</td>
-                      <td className={`${td} text-right`}>{amount(vt.pending)}</td>
+                      <td className={`${td} whitespace-nowrap text-right`}>{inrCompact(vt.cost)}</td>
+                      <td className={`${td} whitespace-nowrap text-right`}>{inrCompact(vt.received)}</td>
+                      <td className={`${td} whitespace-nowrap text-right`}>{inrCompact(vt.pending)}</td>
                     </tr>
                   );
                 })}
@@ -122,9 +122,9 @@ function Report() {
                   <td className="px-2 py-1.5 text-right">{t.ongoing}</td>
                   <td className="px-2 py-1.5 text-right">{t.completed}</td>
                   <td className="px-2 py-1.5 text-right">{t.onHold}</td>
-                  <td className="px-2 py-1.5 text-right">{amount(t.cost)}</td>
-                  <td className="px-2 py-1.5 text-right">{amount(t.received)}</td>
-                  <td className="px-2 py-1.5 text-right">{amount(t.pending)}</td>
+                  <td className="px-2 py-1.5 text-right">{inrCompact(t.cost)}</td>
+                  <td className="px-2 py-1.5 text-right">{inrCompact(t.received)}</td>
+                  <td className="px-2 py-1.5 text-right">{inrCompact(t.pending)}</td>
                 </tr>
               </tfoot>
             </table>
@@ -144,8 +144,8 @@ function Report() {
                   {!vert && <th className={th}>Vertical</th>}
                   <th className={th}>Status</th>
                   <th className={`${th} text-right`}>Progress</th>
-                  <th className={`${th} text-right`}>Total cost (₹)</th>
-                  <th className={`${th} text-right`}>Yet to receive (₹)</th>
+                  <th className={`${th} text-right`}>Total cost</th>
+                  <th className={`${th} text-right`}>Yet to receive</th>
                 </tr>
               </thead>
               <tbody>
@@ -160,8 +160,8 @@ function Report() {
                     {!vert && <td className={td}>{vName(p.vertical_id)}</td>}
                     <td className={td}><StatusBadge s={p.status} /></td>
                     <td className={`${td} text-right`}>{progressLabel(p, vName(p.vertical_id))}</td>
-                    <td className={`${td} text-right`}>{amount(Number(p.total_cost))}</td>
-                    <td className={`${td} text-right`}>{amount(yetToReceive(p))}</td>
+                    <td className={`${td} whitespace-nowrap text-right`}>{inrCompact(Number(p.total_cost))}</td>
+                    <td className={`${td} whitespace-nowrap text-right`}>{inrCompact(yetToReceive(p))}</td>
                   </tr>
                 ))}
               </tbody>
@@ -197,9 +197,6 @@ function Report() {
     </div>
   );
 }
-
-/** Rupee figures in tables: Indian digit grouping, no symbol (the column header carries ₹). */
-const amount = (n: number) => n.toLocaleString("en-IN", { maximumFractionDigits: 2 });
 
 const progressLabel = (p: Project, verticalName: string) => (progressNotApplicable(p, verticalName) ? "N/A" : `${Number(p.physical_progress)}%`);
 

@@ -19,7 +19,7 @@ export function InsightStrip({ projects, verticals, attention }: { projects: Pro
   const items: [string, string, string, LucideIcon, string][] = [
     ["Participants trained", totalParticipants(projects).toLocaleString("en-IN"), "across training programmes", Users, "bg-spent/10 text-spent"],
     ["Average progress", avgProgress === null ? "—" : `${avgProgress}%`, `of ${measured.length} ongoing project${measured.length === 1 ? "" : "s"}`, Gauge, "bg-ongoing/10 text-ongoing"],
-    ["Due on completed work", inrCompact(dueOnDone, 2), `${attention.duesOnCompleted.length} project${attention.duesOnCompleted.length === 1 ? "" : "s"} awaiting payment`, IndianRupee, "bg-due/15 text-[#0b7a8e]"],
+    ["Due on completed work", inrCompact(dueOnDone), `${attention.duesOnCompleted.length} project${attention.duesOnCompleted.length === 1 ? "" : "s"} awaiting payment`, IndianRupee, "bg-due/15 text-[#0b7a8e]"],
     ["Verticals reporting", `${reporting} of ${verticals.length}`, verticals.length - reporting ? `${verticals.length - reporting} have no projects in this view` : "all verticals have projects", Building2, "bg-completed/10 text-[#0d7a53]"],
   ];
   return (
@@ -62,7 +62,7 @@ export function AttentionPanel({ attention, verticals }: { attention: Attention;
       case "dueSoon":
         return <span className={tab === "overdue" ? "font-medium text-foreground" : "text-muted-foreground"}>Due {fmtDate(dueDate(p))}</span>;
       case "duesOnCompleted":
-        return <span className="font-medium tabular-nums">{inr(yetToReceive(p))} due</span>;
+        return <span className="font-medium tabular-nums" title={inr(yetToReceive(p))}>{inrCompact(yetToReceive(p))} due</span>;
       case "stale":
         return <span>Updated {fmtDate(p.updated_at)}</span>;
       case "withIssues":
@@ -170,7 +170,7 @@ export function TopProjects({ projects, verticals, n = 5 }: { projects: Project[
             <div className="flex items-baseline gap-2 text-sm">
               <span className="w-4 shrink-0 text-xs text-muted-foreground">{i + 1}</span>
               <span className="min-w-0 flex-1 truncate font-medium group-hover:text-primary group-hover:underline">{p.name}</span>
-              <span className="shrink-0 font-semibold tabular-nums" title={inr(p.total_cost)}>{inrCompact(Number(p.total_cost), 2)}</span>
+              <span className="shrink-0 font-semibold tabular-nums" title={inr(p.total_cost)}>{inrCompact(p.total_cost)}</span>
             </div>
             <div className="ml-6 mt-1 flex items-center gap-2">
               <FundsBar received={Number(p.amount_received)} pending={yetToReceive(p)} className="h-1.5" />
@@ -257,7 +257,7 @@ export function ClientsPanel({ projects, onSelect, n = 6 }: { projects: Project[
     .map((name) => {
       const ps = projects.filter((p) => clientKey(p.client_name) === clientKey(name));
       const cost = ps.reduce((a, p) => a + Number(p.total_cost), 0);
-      return { key: name, label: name, value: cost || ps.length, display: cost ? inrCompact(cost, 2) : `${ps.length}`, sub: `${ps.length} project${ps.length === 1 ? "" : "s"}${cost ? "" : " · no cost recorded"}` };
+      return { key: name, label: name, value: cost || ps.length, display: cost ? inrCompact(cost) : `${ps.length}`, sub: `${ps.length} project${ps.length === 1 ? "" : "s"}${cost ? "" : " · no cost recorded"}` };
     })
     .sort((a, b) => b.value - a.value)
     .slice(0, n);
@@ -282,7 +282,7 @@ export function VendorsPanel({ projects, n = 6 }: { projects: Project[]; n?: num
       m.set(k, row);
     }
   const rows = [...m.entries()]
-    .map(([key, r]) => ({ key, label: r.label, value: r.projects.size, display: `${r.projects.size}`, sub: `${r.projects.size} project${r.projects.size === 1 ? "" : "s"}${r.amount ? ` · work orders ${inrCompact(r.amount, 2)}` : ""}` }))
+    .map(([key, r]) => ({ key, label: r.label, value: r.projects.size, display: `${r.projects.size}`, sub: `${r.projects.size} project${r.projects.size === 1 ? "" : "s"}${r.amount ? ` · work orders ${inrCompact(r.amount)}` : ""}` }))
     .sort((a, b) => b.value - a.value || a.label.localeCompare(b.label))
     .slice(0, n);
   return <RankedList rows={rows} empty="No partner vendors recorded yet. Add them in the Financials step when editing a project." />;

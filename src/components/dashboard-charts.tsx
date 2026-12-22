@@ -1,7 +1,7 @@
 import { Bar, BarChart, CartesianGrid, Cell, Label, Pie, PieChart, Tooltip, XAxis, YAxis } from "recharts";
 import { CircleDot, Layers, Wallet } from "lucide-react";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
-import { inr, inrCompact, pct, totals, type Project, type Vertical } from "@/lib/data";
+import { inrCompact, pct, totals, type Project, type Vertical } from "@/lib/data";
 import { verticalStyle } from "@/lib/vertical-style";
 import { STATUS_STYLE, STATUSES } from "./projects";
 
@@ -138,7 +138,7 @@ export function PortfolioDonuts({
         </ChartCard>
       )}
       <ChartCard title="Funds position" subtitle="Total project cost split by what has come in." icon={Wallet} tone="bg-received/10 text-received">
-        <Donut slices={funds} center={`${pct(t.received, t.cost)}%`} centerLabel="received" format={(n) => inrCompact(n, 2)} />
+        <Donut slices={funds} center={`${pct(t.received, t.cost)}%`} centerLabel="received" format={(n) => inrCompact(n)} />
       </ChartCard>
     </div>
   );
@@ -168,7 +168,7 @@ export function FundsByVertical({ projects, verticals, onVertical }: { projects:
             <CartesianGrid horizontal={false} strokeDasharray="3 3" />
             <XAxis type="number" tickLine={false} axisLine={false} tickFormatter={(v: number) => inrCompact(v)} />
             <YAxis type="category" dataKey="name" tickLine={false} axisLine={false} width={180} tick={{ fontSize: 12 }} />
-            <ChartTooltip cursor={{ fill: "var(--muted)" }} content={<ChartTooltipContent formatter={(v, name) => <TooltipRow label={fundsConfig[name as keyof typeof fundsConfig]?.label} value={inr(Number(v))} />} />} />
+            <ChartTooltip cursor={{ fill: "var(--muted)" }} content={<ChartTooltipContent formatter={(v, name) => <TooltipRow label={fundsConfig[name as keyof typeof fundsConfig]?.label} value={inrCompact(Number(v))} />} />} />
             <Bar dataKey="received" stackId="f" fill="var(--color-received)" className={onVertical ? "cursor-pointer" : ""} onClick={(d: { id?: string }) => d.id && onVertical?.(d.id)} />
             <Bar dataKey="pending" stackId="f" fill="var(--color-pending)" radius={[0, 4, 4, 0]} className={onVertical ? "cursor-pointer" : ""} onClick={(d: { id?: string }) => d.id && onVertical?.(d.id)} />
           </BarChart>

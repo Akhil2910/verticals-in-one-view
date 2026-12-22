@@ -1,9 +1,9 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { AlertTriangle, Building, CalendarRange, ClipboardCheck, FileText, Gauge, History, Layers, List, PieChart, Plus, TrendingUp, Truck, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Building, CalendarRange, ClipboardCheck, FileText, History, Layers, List, PieChart, Plus, TrendingUp, Truck, type LucideIcon } from "lucide-react";
 import { PageHeader, Stats, VerticalCards } from "@/components/projects";
-import { DataCompleteness, DeliveryHealth, ReceivablesAgeing, YearOnYear } from "@/components/analytics";
+import { DataCompleteness, YearOnYear } from "@/components/analytics";
 import { FundsByVertical, PortfolioDonuts } from "@/components/dashboard-charts";
 import { FilterBar } from "@/components/dashboard-filters";
 import { AttentionPanel, ClientsPanel, InsightStrip, Panel, RecentActivity, TopProjects, TrendChart, VendorsPanel } from "@/components/insights";
@@ -26,7 +26,6 @@ export const Route = createFileRoute("/app/dashboard")({
 const SECTIONS = [
   ["overview", "Overview"],
   ["charts", "Charts"],
-  ["delivery", "Delivery & dues"],
   ["years", "Year on year"],
   ["partners", "Clients & vendors"],
   ["verticals", "Verticals"],
@@ -111,17 +110,6 @@ function Dashboard() {
           <Panel title="Largest projects" hint="By total project cost, with the share received.">
             <TopProjects projects={projects} verticals={verticals} />
           </Panel>
-        </div>
-      </div>
-
-      <div id="delivery" className="grid scroll-mt-40 gap-4 xl:grid-cols-3">
-        <div className="space-y-3 xl:col-span-2">
-          <SectionHeading icon={Gauge} title="Delivery health" hint="Ongoing projects against their due dates." />
-          <div className="rounded-xl border bg-card p-5 shadow-sm"><DeliveryHealth projects={projects} verticals={verticals} /></div>
-        </div>
-        <div className="space-y-3">
-          <SectionHeading icon={History} title="Dues ageing" hint="Unpaid amounts on completed work, by time since completion." />
-          <div className="rounded-xl border bg-card p-5 shadow-sm"><ReceivablesAgeing projects={projects} /></div>
         </div>
       </div>
 

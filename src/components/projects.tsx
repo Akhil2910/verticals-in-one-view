@@ -2,7 +2,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, FolderKanban, IndianRupee, Search, type LucideIcon } from "lucide-react";
 import { verticalStyle } from "@/lib/vertical-style";
-import { fmtDate, inr, inrCompact, pct, searchText, totals, yetToReceive, progressNotApplicable, type Project, type Vertical } from "@/lib/data";
+import { fmtDate, inr, inrBoth, inrCompact, pct, searchText, totals, yetToReceive, progressNotApplicable, type Project, type Vertical } from "@/lib/data";
 
 export const STATUSES = ["Ongoing", "Completed", "On hold"] as const;
 
@@ -53,7 +53,7 @@ export function SectionTitle({ title, hint, icon: Icon }: { title: string; hint?
 export function FundsBar({ received, pending, className = "h-2" }: { received: number; pending: number; className?: string }) {
   const whole = received + pending;
   return (
-    <div className={`flex w-full overflow-hidden rounded-full bg-muted ${className}`} title={`Received ${inr(received)} · Yet to receive ${inr(pending)}`}>
+    <div className={`flex w-full overflow-hidden rounded-full bg-muted ${className}`} title={`Received ${inrCompact(received)} · Yet to receive ${inrCompact(pending)}`}>
       <div className="bg-received" style={{ width: `${pct(received, whole)}%` }} />
       <div className="bg-due" style={{ width: `${whole ? 100 - pct(received, whole) : 0}%` }} />
     </div>
@@ -102,7 +102,7 @@ export function Stats({ projects }: { projects: Project[] }) {
           </div>
           <div className="text-xs text-muted-foreground">{pct(t.received, t.cost)}% received</div>
         </div>
-        <div className="mt-2 font-serif text-4xl font-semibold leading-none text-primary tabular-nums" title={inr(t.cost)}>{inrCompact(t.cost, 2)}</div>
+        <div className="mt-2 font-serif text-4xl font-semibold leading-none text-primary tabular-nums" title={inr(t.cost)}>{inrCompact(t.cost)}</div>
         <FundsBar received={t.received} pending={t.pending} className="mt-4 h-2.5" />
         <dl className="mt-4 grid grid-cols-3 gap-3 text-sm">
           <Money label="Received" value={t.received} dot="bg-received" />
@@ -118,7 +118,7 @@ function Money({ label, value, dot }: { label: string; value: number; dot: strin
   return (
     <div>
       <dt className="flex items-center gap-1.5 text-xs text-muted-foreground"><span className={`h-2 w-2 rounded-full ${dot}`} />{label}</dt>
-      <dd className="mt-0.5 font-semibold tabular-nums" title={inr(value)}>{inrCompact(value, 2)}</dd>
+      <dd className="mt-0.5 font-semibold tabular-nums" title={inr(value)}>{inrCompact(value)}</dd>
     </div>
   );
 }
@@ -156,7 +156,7 @@ export function VerticalCards({ verticals, projects, styleFrom }: { verticals: V
               ) : (
                 <>
                   <div className="flex items-baseline justify-between text-xs">
-                    <span className="font-semibold tabular-nums text-foreground" title={inr(t.cost)}>{inrCompact(t.cost, 2)}</span>
+                    <span className="font-semibold tabular-nums text-foreground" title={inr(t.cost)}>{inrCompact(t.cost)}</span>
                     <span className="text-muted-foreground">{pct(t.received, t.cost)}% received</span>
                   </div>
                   <FundsBar received={t.received} pending={t.pending} className="mt-1.5 h-1.5" />
@@ -303,10 +303,10 @@ export function ProjectsTable({
                     </div>
                   )}
                 </td>
-                <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{inr(p.total_cost)}</td>
+                <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums" title={inr(p.total_cost)}>{inrCompact(p.total_cost)}</td>
                 <td className="px-4 py-3">
                   <FundsBar received={Number(p.amount_received)} pending={yetToReceive(p)} className="h-1.5" />
-                  <div className="mt-1 text-xs tabular-nums text-muted-foreground">{pct(Number(p.amount_received), Number(p.total_cost))}% · {inrCompact(yetToReceive(p), 2)} due</div>
+                  <div className="mt-1 text-xs tabular-nums text-muted-foreground">{pct(Number(p.amount_received), Number(p.total_cost))}% · {inrCompact(yetToReceive(p))} due</div>
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">{fmtDate(p.updated_at)}</td>
               </tr>
@@ -337,11 +337,11 @@ export function ProjectDetail({ p, verticalName, heading }: { p: Project; vertic
       ["14. Expected date of completion", p.expected_completion ? fmtDate(p.expected_completion) : null],
     ]],
     ["Financials", [
-      ["9. Total Project Cost / Sanctioned Amount", inr(p.total_cost)],
-      ["10. Amount received", inr(p.amount_received)],
-      ["11. Amount yet to be received", inr(yetToReceive(p))],
-      ["12. Expenditure incurred", inr(p.expenditure)],
-      ["13. Amount receivable", inr(p.amount_receivable)],
+      ["9. Total Project Cost / Sanctioned Amount", inrBoth(p.total_cost)],
+      ["10. Amount received", inrBoth(p.amount_received)],
+      ["11. Amount yet to be received", inrBoth(yetToReceive(p))],
+      ["12. Expenditure incurred", inrBoth(p.expenditure)],
+      ["13. Amount receivable", inrBoth(p.amount_receivable)],
       ["Partner vendors", p.partner_vendors?.length ? <VendorTable vendors={p.partner_vendors} /> : null],
     ]],
     ["Other", [
@@ -380,7 +380,7 @@ function VendorTable({ vendors }: { vendors: Project["partner_vendors"] }) {
           <tr key={i} className="border-b last:border-b-0">
             <td className="py-1 pr-3 align-top font-medium">{v.name}</td>
             <td className="py-1 pr-3 align-top text-muted-foreground">{v.scope ?? "—"}</td>
-            <td className="whitespace-nowrap py-1 text-right align-top tabular-nums">{v.amount == null ? "—" : inr(v.amount)}</td>
+            <td className="whitespace-nowrap py-1 text-right align-top tabular-nums">{v.amount == null ? "—" : inrBoth(v.amount)}</td>
           </tr>
         ))}
       </tbody>

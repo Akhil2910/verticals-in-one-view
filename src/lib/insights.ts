@@ -99,58 +99,6 @@ export const clientKey = (s: string | null | undefined) => (s ?? "").trim().repl
 
 export const totalParticipants = (projects: Project[]) => projects.reduce((a, p) => a + (p.participants ?? 0), 0);
 
-/** Where each ongoing project stands against its due date, as of `today`. */
-export type Health = "overdue" | "dueSoon" | "onTrack" | "noDate";
-
-/**
- * Ongoing projects grouped by schedule, plus those behind schedule: physical progress more than
- * `tolerance` points below the share of the planned period already used (start → due date).
- * `progressApplies` says whether a project's progress figure is meaningful (not "not applicable").
- */
-export function deliveryHealth(projects: Project[], progressApplies: (p: Project) => boolean, today = new Date(), soonDays = 60, tolerance = 10) {
-  const t = iso(today);
-  const soon = iso(new Date(today.getTime() + soonDays * DAY));
-  const groups: Record<Health, Project[]> = { overdue: [], dueSoon: [], onTrack: [], noDate: [] };
-  const behind: { p: Project; progress: number; expected: number }[] = [];
-  for (const p of projects) {
-    if (p.status !== "Ongoing") continue;
-    const due = dueDate(p);
-    groups[!due ? "noDate" : due < t ? "overdue" : due <= soon ? "dueSoon" : "onTrack"].push(p);
-    if (!due || !p.start_date || due <= p.start_date || !progressApplies(p)) continue;
-    const used = (today.getTime() - Date.parse(p.start_date)) / (Date.parse(due) - Date.parse(p.start_date));
-    const expected = Math.round(Math.min(1, Math.max(0, used)) * 100);
-    const progress = Number(p.physical_progress);
-    if (progress < expected - tolerance) behind.push({ p, progress, expected });
-  }
-  behind.sort((a, b) => b.expected - b.progress - (a.expected - a.progress));
-  return { groups, behind };
-}
-
-/** Age bands for money still due on completed work, counted from the completion date. */
-export const AGE_BANDS = [
-  { key: "0-3", label: "Under 3 months", maxDays: 91 },
-  { key: "3-6", label: "3–6 months", maxDays: 182 },
-  { key: "6-12", label: "6–12 months", maxDays: 365 },
-  { key: "12+", label: "Over a year", maxDays: Infinity },
-] as const;
-
-/** Amount and projects due on completed work, per age band (projects without a completion date are counted apart). */
-export function receivablesAgeing(projects: Project[], today = new Date()) {
-  const bands = AGE_BANDS.map((b) => ({ ...b, amount: 0, projects: [] as Project[] }));
-  const undated = { amount: 0, projects: [] as Project[] };
-  for (const p of projects) {
-    const due = yetToReceive(p);
-    if (p.status !== "Completed" || due <= 0) continue;
-    const done = p.end_date ?? p.expected_completion;
-    if (!done) { undated.amount += due; undated.projects.push(p); continue; }
-    const days = Math.max(0, (today.getTime() - Date.parse(done)) / DAY);
-    const band = bands.find((b) => days < b.maxDays)!;
-    band.amount += due;
-    band.projects.push(p);
-  }
-  return { bands, undated };
-}
-
 /** Projects started and their total cost per financial year (by commencement date), oldest first. */
 export function byFinancialYear(projects: Project[]) {
   const m = new Map<string, { fy: string; projects: number; cost: number; received: number; participants: number }>();

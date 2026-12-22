@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { fmtDate, inr, yetToReceive, isCapacityBuilding, type ProjectInput, type Vertical } from "@/lib/data";
+import { fmtDate, inrBoth, yetToReceive, isCapacityBuilding, type ProjectInput, type Vertical } from "@/lib/data";
 import type { PartnerVendor } from "@/lib/types";
 import { STATUSES } from "./projects";
 
@@ -142,7 +142,7 @@ export function ProjectForm({
           <Section title="Financials (₹)" hint="Amounts in rupees. The amount yet to be received is worked out for you.">
             <Field label="9. Total Project Cost / Sanctioned Amount"><Input {...num("total_cost")} /></Field>
             <Field label="10. Amount received"><Input {...num("amount_received")} /></Field>
-            <Field label="11. Amount yet to be received"><div className="flex h-9 items-center rounded-md bg-muted px-3 text-sm">{inr(yetToReceive(f))}</div></Field>
+            <Field label="11. Amount yet to be received"><div className="flex h-9 items-center rounded-md bg-muted px-3 text-sm">{inrBoth(yetToReceive(f))}</div></Field>
             <Field label="12. Expenditure incurred"><Input {...num("expenditure")} /></Field>
             <Field label="13. Amount receivable"><Input {...num("amount_receivable")} /></Field>
             <Field label="Partner vendors" full>
@@ -211,11 +211,11 @@ function Review({ f, vertical, notApplicable, onEdit }: { f: ProjectInput; verti
     ["Status", f.status, 1],
     ["Physical work completed", notApplicable ? "Not applicable" : `${f.physical_progress}%`, 1],
     ["Period", `${fmtDate(f.start_date)} → ${fmtDate(f.end_date)}`, 1],
-    ["Total Project Cost", inr(f.total_cost), 2],
-    ["Received / yet to receive", `${inr(f.amount_received)} / ${inr(yetToReceive(f))}`, 2],
+    ["Total Project Cost", inrBoth(f.total_cost), 2],
+    ["Received / yet to receive", `${inrBoth(f.amount_received)} / ${inrBoth(yetToReceive(f))}`, 2],
     ["Client", f.client_name || "—", 0],
     ["Partner vendors", f.partner_vendors.length ? f.partner_vendors.map((v) => v.name).join(", ") : "—", 2],
-    ["Expenditure incurred", inr(f.expenditure), 2],
+    ["Expenditure incurred", inrBoth(f.expenditure), 2],
   ];
   return (
     <section className="overflow-hidden rounded-xl border bg-card shadow-sm">
