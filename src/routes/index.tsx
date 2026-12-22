@@ -8,8 +8,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 const logo = "/nium-logo.png";
 
+// Only pages inside the portal, so a crafted link can't send people elsewhere after sign-in.
+const portalPath = (v: unknown) => (typeof v === "string" && /^\/app(?=[/?]|$)/.test(v) ? v : undefined);
+
 export const Route = createFileRoute("/")({
   ssr: false,
+  validateSearch: (search: Record<string, unknown>): { next?: string } => {
+    const next = portalPath(search["next"]);
+    return next ? { next } : {};
+  },
   head: () => ({
     meta: [
       { title: "Sign in · Program Monitoring Center" },
@@ -20,8 +27,9 @@ export const Route = createFileRoute("/")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  beforeLoad: async () => {
+  beforeLoad: async ({ search }) => {
     const me = await fetchMe();
+    if (me?.role && search.next) throw redirect({ href: search.next });
     if (me?.role) throw redirect({ to: homeFor(me.role) });
   },
   component: SignIn,
@@ -29,6 +37,7 @@ export const Route = createFileRoute("/")({
 
 function SignIn() {
   const navigate = useNavigate();
+  const { next } = Route.useSearch();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -51,6 +60,7 @@ function SignIn() {
       await signOut();
       return;
     }
+    if (next && !me.mustChangePassword) return window.location.assign(next);
     navigate({ to: me.mustChangePassword ? "/app/account" : homeFor(me.role), replace: true });
   }
 

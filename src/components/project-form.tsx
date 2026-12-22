@@ -4,8 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { fmtDate, inrBoth, yetToReceive, isCapacityBuilding, type ProjectInput, type Vertical } from "@/lib/data";
-import type { PartnerVendor } from "@/lib/types";
+import { expenditureHeads, fmtDate, inrExact, totalHours, yetToReceive, isCapacityBuilding, type ProjectInput, type Vertical } from "@/lib/data";
+import type { ManHours, PartnerVendor } from "@/lib/types";
 import { STATUSES } from "./projects";
 
 export type { ProjectInput };
@@ -33,6 +33,10 @@ const empty: ProjectInput = {
   participants: null,
   client_name: null,
   partner_vendors: [],
+  man_hours: [],
+  travel_expenses: 0,
+  equipment_expenses: 0,
+  misc_expenses: 0,
 };
 
 const STEPS = ["Basics", "Status & progress", "Financials", "Other & review"];
@@ -64,6 +68,15 @@ export function ProjectForm({
   const txt = (k: keyof ProjectInput) => ({ value: (f[k] as string) ?? "", onChange: (e: { target: { value: string } }) => set(k, e.target.value as never) });
   const date = (k: keyof ProjectInput) => ({ type: "date", value: (f[k] as string) ?? "", onChange: (e: { target: { value: string } }) => set(k, (e.target.value || null) as never) });
   const num = (k: keyof ProjectInput) => ({ type: "number", min: 0, step: "0.01", value: String(f[k] ?? 0), onChange: (e: { target: { value: string } }) => set(k, Number(e.target.value || 0) as never) });
+
+  // The total follows the heads until someone types a different total; a figure entered by hand is never overwritten.
+  const setHead = (patch: Partial<ProjectInput>) =>
+    setF((s) => {
+      const next = { ...s, ...patch };
+      return Number(s.expenditure) === expenditureHeads(s) ? { ...next, expenditure: expenditureHeads(next) } : next;
+    });
+  const head = (k: "travel_expenses" | "equipment_expenses" | "misc_expenses") => ({ ...num(k), onChange: (e: { target: { value: string } }) => setHead({ [k]: Number(e.target.value || 0) }) });
+  const heads = expenditureHeads(f);
 
   // Runs the browser's required/min/max checks on the fields of the visible step only.
   const stepValid = () => {
@@ -139,16 +152,34 @@ export function ProjectForm({
         )}
 
         {step === 2 && (
+          <div className="space-y-6">
           <Section title="Financials (₹)" hint="Amounts in rupees. The amount yet to be received is worked out for you.">
             <Field label="9. Total Project Cost / Sanctioned Amount"><Input {...num("total_cost")} /></Field>
             <Field label="10. Amount received"><Input {...num("amount_received")} /></Field>
-            <Field label="11. Amount yet to be received"><div className="flex h-9 items-center rounded-md bg-muted px-3 text-sm">{inrBoth(yetToReceive(f))}</div></Field>
-            <Field label="12. Expenditure incurred"><Input {...num("expenditure")} /></Field>
+            <Field label="11. Amount yet to be received"><div className="flex h-9 items-center rounded-md bg-muted px-3 text-sm">{inrExact(yetToReceive(f))}</div></Field>
             <Field label="13. Amount receivable"><Input {...num("amount_receivable")} /></Field>
             <Field label="Partner vendors" full>
               <VendorList vendors={f.partner_vendors} onChange={(v) => set("partner_vendors", v)} />
             </Field>
           </Section>
+          <Section title="Expenditure incurred (₹)" hint="What has been spent on the project, by head. Amounts in rupees.">
+            <Field label="Man hours spent, by role" full>
+              <ManHoursList rows={f.man_hours} onChange={(v) => setHead({ man_hours: v })} />
+            </Field>
+            <Field label="Travel expenses"><Input {...head("travel_expenses")} /></Field>
+            <Field label="Equipment expenses"><Input {...head("equipment_expenses")} /></Field>
+            <Field label="Miscellaneous expenses"><Input {...head("misc_expenses")} /></Field>
+            <Field label="12. Total expenditure incurred">
+              <Input {...num("expenditure")} />
+              {heads > 0 && heads !== Number(f.expenditure) && (
+                <p className="text-xs text-muted-foreground">
+                  The heads add up to ₹{heads.toLocaleString("en-IN")}.{" "}
+                  <button type="button" onClick={() => set("expenditure", heads)} className="font-medium text-primary hover:underline">Use this as the total</button>
+                </p>
+              )}
+            </Field>
+          </Section>
+          </div>
         )}
 
         {step === 3 && (
@@ -211,11 +242,13 @@ function Review({ f, vertical, notApplicable, onEdit }: { f: ProjectInput; verti
     ["Status", f.status, 1],
     ["Physical work completed", notApplicable ? "Not applicable" : `${f.physical_progress}%`, 1],
     ["Period", `${fmtDate(f.start_date)} → ${fmtDate(f.end_date)}`, 1],
-    ["Total Project Cost", inrBoth(f.total_cost), 2],
-    ["Received / yet to receive", `${inrBoth(f.amount_received)} / ${inrBoth(yetToReceive(f))}`, 2],
+    ["Total Project Cost", inrExact(f.total_cost), 2],
+    ["Received / yet to receive", `${inrExact(f.amount_received)} / ${inrExact(yetToReceive(f))}`, 2],
     ["Client", f.client_name || "—", 0],
     ["Partner vendors", f.partner_vendors.length ? f.partner_vendors.map((v) => v.name).join(", ") : "—", 2],
-    ["Expenditure incurred", inrBoth(f.expenditure), 2],
+    ["Man hours spent", f.man_hours.length ? `${totalHours(f).toLocaleString("en-IN")} hours across ${f.man_hours.length} role${f.man_hours.length === 1 ? "" : "s"}` : "—", 2],
+    ["Travel / equipment / misc.", `${inrExact(f.travel_expenses)} / ${inrExact(f.equipment_expenses)} / ${inrExact(f.misc_expenses)}`, 2],
+    ["Total expenditure", inrExact(f.expenditure), 2],
   ];
   return (
     <section className="overflow-hidden rounded-xl border bg-card shadow-sm">
@@ -281,6 +314,39 @@ function VendorList({ vendors, onChange }: { vendors: PartnerVendor[]; onChange:
       <Button type="button" variant="outline" size="sm" onClick={() => onChange([...vendors, { name: "", scope: null, amount: null }])}>
         <Plus className="h-4 w-4" />Add vendor
       </Button>
+    </div>
+  );
+}
+
+const ROLES = ["Project Head", "Project Manager", "Consultant", "Urban Planner", "Engineer", "Architect", "GIS Analyst", "IT / Software", "Trainer / Resource Person", "Field Staff", "Support Staff"];
+
+/** Editable rows of time spent: role (required), hours, and what that time cost. */
+function ManHoursList({ rows, onChange }: { rows: ManHours[]; onChange: (v: ManHours[]) => void }) {
+  const update = (i: number, patch: Partial<ManHours>) => onChange(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  return (
+    <div className="space-y-2">
+      {rows.length > 0 && (
+        <div className="hidden grid-cols-[minmax(0,1fr)_8rem_10rem_2rem] gap-2 px-1 text-[11px] font-medium text-muted-foreground sm:grid">
+          <span>Role *</span><span>Hours *</span><span>Cost (₹)</span><span />
+        </div>
+      )}
+      {rows.map((r, i) => (
+        <div key={i} className="grid gap-2 rounded-lg border bg-muted/20 p-2 sm:grid-cols-[minmax(0,1fr)_8rem_10rem_2rem] sm:border-0 sm:bg-transparent sm:p-0">
+          <Input required maxLength={200} list="role-suggestions" aria-label={`Role ${i + 1}`} placeholder="e.g. Project Manager" value={r.role} onChange={(e) => update(i, { role: e.target.value })} />
+          <Input required type="number" min={0} step="0.5" aria-label={`Role ${i + 1} hours`} placeholder="Hours" value={r.hours || ""} onChange={(e) => update(i, { hours: Number(e.target.value || 0) })} />
+          <Input type="number" min={0} step="0.01" aria-label={`Role ${i + 1} cost`} placeholder="Optional" value={r.amount ?? ""} onChange={(e) => update(i, { amount: e.target.value === "" ? null : Number(e.target.value) })} />
+          <button type="button" onClick={() => onChange(rows.filter((_, j) => j !== i))} aria-label={`Remove role ${i + 1}`} className="flex h-9 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive">
+            <Trash2 className="h-4 w-4" />
+          </button>
+        </div>
+      ))}
+      <datalist id="role-suggestions">{ROLES.map((r) => <option key={r} value={r} />)}</datalist>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="button" variant="outline" size="sm" onClick={() => onChange([...rows, { role: "", hours: 0, amount: null }])}>
+          <Plus className="h-4 w-4" />Add role
+        </Button>
+        {rows.length > 0 && <span className="text-xs text-muted-foreground">{totalHours({ man_hours: rows }).toLocaleString("en-IN")} hours in all</span>}
+      </div>
     </div>
   );
 }

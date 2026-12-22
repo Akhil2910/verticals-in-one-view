@@ -33,6 +33,10 @@ export type Project = {
   /** Department or organisation the work is done for, e.g. "O/o CDMA". */
   client_name: string | null;
   partner_vendors: PartnerVendor[];
+  man_hours: ManHours[];
+  travel_expenses: number;
+  equipment_expenses: number;
+  misc_expenses: number;
   updated_by: string | null;
   updated_by_name: string | null;
   created_at: string;
@@ -54,5 +58,23 @@ export type ProjectFile = {
 
 /** An outside firm on the project: who, for what, and the value of its work order (if known). */
 export type PartnerVendor = { name: string; scope: string | null; amount: number | null };
+
+/** Time one role spent on the project, and what it cost (if known). */
+export type ManHours = { role: string; hours: number; amount: number | null };
+
+export type RecordCategory = "audit" | "report" | "mou_photo" | "other";
+
+/** An institute-wide file: audit, report or MoU photo (bytes come from /api/records/:id). */
+export type LibraryRecord = {
+  id: string;
+  category: RecordCategory;
+  title: string;
+  record_date: string | null;
+  file_name: string;
+  mime_type: string;
+  size_bytes: number;
+  uploaded_by_name: string | null;
+  created_at: string;
+};
 
 export type ProjectInput = Omit<Project, "id" | "created_at" | "updated_at" | "updated_by" | "updated_by_name">;

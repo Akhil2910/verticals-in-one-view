@@ -43,7 +43,7 @@ function NewProject() {
             data = await createProject({ data: v });
           } catch (err) { toast.error((err as Error).message); return; } finally { setBusy(false); }
           await qc.invalidateQueries({ queryKey: ["projects"] });
-          toast.success("Project saved");
+          toast.success("Project saved. Now add at least one document and one photo.");
           if (data) navigate({ to: "/app/projects/$id", params: { id: data.id } });
         }}
       />

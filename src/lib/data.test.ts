@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { inrBoth, inrCompact, yetToReceive, progressNotApplicable } from "./data";
+import { inrCompact, inrExact, yetToReceive, progressNotApplicable } from "./data";
 
 describe("amount yet to be received", () => {
   it("is sanctioned minus received", () => {
@@ -29,21 +29,21 @@ describe("inDateRange", () => {
   it("undated project excluded when filtering", () => expect(idr({ start_date: null, end_date: null }, "2026-01-01", "")).toBe(false));
 });
 
-describe("money in lakhs and crores", () => {
-  it("picks lakhs or crores by size", () => {
-    expect(inrCompact(203300000)).toBe("₹20.33 Crores");
-    expect(inrCompact(8425000)).toBe("₹84.25 Lakhs");
-    expect(inrCompact(12000)).toBe("₹0.12 Lakhs");
-    expect(inrCompact(100000)).toBe("₹1 Lakh");
+describe("money in crores", () => {
+  it("uses crores for every size", () => {
+    expect(inrCompact(203345678)).toBe("₹20.33 Crores");
+    expect(inrCompact(8425000)).toBe("₹0.8425 Crores");
+    expect(inrCompact(173000)).toBe("₹0.0173 Crores");
+    expect(inrCompact(10000000)).toBe("₹1 Crore");
   });
-  it("rolls over to crores when rounding reaches 100 lakhs", () => expect(inrCompact(9999999)).toBe("₹1 Crore"));
   it("leaves zero and tiny amounts in rupees", () => {
     expect(inrCompact(0)).toBe("₹0");
     expect(inrCompact(null)).toBe("₹0");
     expect(inrCompact(450)).toBe("₹450");
   });
-  it("shows the exact rupees beside it on a project's record", () => {
-    expect(inrBoth(8425000)).toBe("₹84.25 Lakhs (₹84,25,000)");
-    expect(inrBoth(0)).toBe("₹0");
+  it("keeps every rupee on a project's own record", () => {
+    expect(inrExact(19543217)).toBe("₹1.9543217 Crores");
+    expect(inrExact(8425000)).toBe("₹0.8425 Crores");
+    expect(inrExact(0)).toBe("₹0");
   });
 });

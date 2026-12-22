@@ -5,7 +5,7 @@
 import { writeFile } from "node:fs/promises";
 import postgres from "postgres";
 
-const TABLES = ["verticals", "users", "projects", "project_files"];
+const TABLES = ["verticals", "users", "projects", "project_files", "records"];
 
 const url = process.env.DATABASE_URL;
 const out = process.argv[2];

@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { getMe, getProject, listProjects, listVerticals } from "./api.functions";
-import type { Project, Role, Vertical } from "./types";
+import type { Project, ProjectInput, Role, Vertical } from "./types";
 
 export type { Project, ProjectInput, Role, Vertical } from "./types";
 
@@ -34,22 +34,26 @@ export const projectQuery = (id: string) =>
 export const inr = (n: number | null | undefined) =>
   "₹" + Number(n ?? 0).toLocaleString("en-IN", { maximumFractionDigits: 2 });
 
+const crores = (n: number, digits: number) => {
+  const x = +(n / 1e7).toFixed(digits);
+  return `₹${x} ${x === 1 ? "Crore" : "Crores"}`;
+};
+
 /**
- * Amounts in lakhs or crores: ₹1.2 Crores, ₹45 Lakhs, ₹0.12 Lakhs. Only amounts under ₹1,000, which
- * would round away to nothing, stay in rupees. Pair with `inr` in a title for the exact figure.
+ * Every amount is shown in crores, the one unit used across the app: ₹20.33 Crores, ₹0.0173 Crores.
+ * Below one crore it keeps four decimals, as two would hide most of a small project's cost. Only
+ * amounts under ₹1,000, which would round away, stay in rupees. Pair with `inr` in a title.
  */
 export const inrCompact = (value: number | null | undefined) => {
   const n = Number(value ?? 0);
-  if (Math.abs(n) < 1e3) return inr(n);
-  const lakhs = +(n / 1e5).toFixed(2);
-  const crores = Math.abs(lakhs) >= 100; // judged after rounding, so ₹99,99,999 is 1 Crore, not 100 Lakhs
-  const x = crores ? +(n / 1e7).toFixed(2) : lakhs;
-  return `₹${x} ${crores ? "Crore" : "Lakh"}${x === 1 ? "" : "s"}`;
+  return Math.abs(n) < 1e3 ? inr(n) : crores(n, Math.abs(n) >= 1e7 ? 2 : 4);
 };
 
-/** Lakhs/crores with the exact rupees beside it, for a project's own record. */
-export const inrBoth = (value: number | null | undefined) =>
-  Math.abs(Number(value ?? 0)) < 1e3 ? inr(value) : `${inrCompact(value)} (${inr(value)})`;
+/** Crores to the last rupee (seven decimals), for a project's own record. */
+export const inrExact = (value: number | null | undefined) => {
+  const n = Number(value ?? 0);
+  return Math.abs(n) < 1e3 ? inr(n) : crores(n, 7);
+};
 
 /** Totals shared by the summary panel, vertical cards and reports. */
 export const totals = (ps: Project[]) =>
@@ -77,7 +81,17 @@ export const pct = (part: number, whole: number) => (whole > 0 ? Math.round((par
 export const yetToReceive = (p: Pick<Project, "total_cost" | "amount_received">) =>
   Math.max(0, Number(p.total_cost) - Number(p.amount_received));
 
+/** What the expenditure heads (man hours, travel, equipment, miscellaneous) add up to. */
+export const expenditureHeads = (p: Pick<ProjectInput, "man_hours" | "travel_expenses" | "equipment_expenses" | "misc_expenses">) =>
+  p.man_hours.reduce((a, m) => a + Number(m.amount ?? 0), 0) + Number(p.travel_expenses) + Number(p.equipment_expenses) + Number(p.misc_expenses);
+
+export const totalHours = (p: Pick<ProjectInput, "man_hours">) => p.man_hours.reduce((a, m) => a + Number(m.hours), 0);
+
 export const fmtDate = (d: string | null) => (d ? new Date(d).toLocaleDateString("en-IN") : "—");
+
+/** What a project still needs before an update can be saved; null once it has a document and a photo. */
+export const missingFiles = (documents: number, photos: number) =>
+  [documents ? null : "at least one document", photos ? null : "at least one photo"].filter(Boolean).join(" and ") || null;
 
 export const isCapacityBuilding = (name: string) => name === "Training & Capacity Building";
 

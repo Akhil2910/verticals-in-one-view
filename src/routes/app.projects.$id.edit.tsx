@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { updateProject } from "@/lib/api.functions";
@@ -7,7 +7,8 @@ import { ProjectForm } from "@/components/project-form";
 import { distinctClients } from "@/lib/insights";
 import { ProjectAttachments } from "@/components/project-attachments";
 import { PageHeader } from "@/components/projects";
-import { projectQuery, verticalsQuery, projectsQuery } from "@/lib/data";
+import { listProjectFiles } from "@/lib/files.functions";
+import { missingFiles, projectQuery, verticalsQuery, projectsQuery } from "@/lib/data";
 
 export const Route = createFileRoute("/app/projects/$id/edit")({
   head: () => ({ meta: [{ title: "Edit project · Program Monitoring Center" }] }),
@@ -25,10 +26,18 @@ function EditProject() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
+  const files = useQuery({ queryKey: ["project-files", id], queryFn: () => listProjectFiles({ data: { projectId: id } }) });
+  const count = (kind: string) => files.data?.filter((f) => f.kind === kind).length ?? 0;
+  const missing = files.data ? missingFiles(count("document"), count("photo")) : null;
   const { id: _i, created_at: _c, updated_at: _u, updated_by: _b, updated_by_name: _n, ...initial } = p;
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <PageHeader eyebrow="Edit project" title={p.name} description="Update the 16 points step by step. Documents and photos below are saved as soon as you upload them." />
+      {missing && (
+        <p className="rounded-lg border bg-accent px-4 py-3 text-sm text-accent-foreground">
+          Before you can save, this project needs {missing}. <a href="#files" className="font-medium underline">Upload below</a>
+        </p>
+      )}
       <ProjectForm
         initial={initial}
         verticals={verticals}
@@ -36,6 +45,11 @@ function EditProject() {
         lockedVertical={me.role === "vertical_head" ? me.verticalId : null}
         busy={busy}
         onSubmit={async (v) => {
+          if (missing) {
+            toast.error(`Upload ${missing} before saving.`);
+            document.getElementById("files")?.scrollIntoView({ behavior: "smooth" });
+            return;
+          }
           setBusy(true);
           try {
             await updateProject({ data: { id, values: v } });

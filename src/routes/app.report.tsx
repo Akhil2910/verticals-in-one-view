@@ -20,8 +20,11 @@ export const Route = createFileRoute("/app/report")({
 
 const CIRCULAR = "Roc. No.1078023/NIUM/2026/IT";
 const sel = "h-9 rounded-md border border-input bg-card px-2 text-sm shadow-sm";
-const th = "border-b-2 border-foreground/70 px-2 py-1.5 text-left text-[11px] font-semibold uppercase tracking-wide";
-const td = "border-b px-2 py-1.5 align-top";
+const th = "border-b-2 border-foreground/70 px-1 py-1.5 text-left text-[10px] font-semibold uppercase tracking-wide";
+const td = "border-b px-1 py-1.5 align-top";
+// Eight columns have to fit the 182mm between the sheet's margins; on a phone the table scrolls instead.
+const tableWrap = "overflow-x-auto print:overflow-visible";
+const tableCls = "w-full border-collapse text-xs tabular-nums";
 
 function Report() {
   const { me } = Route.useRouteContext();
@@ -85,7 +88,7 @@ function Report() {
 
         {!vert && (
           <Section n={2} title="Vertical-wise position">
-            <table className="w-full border-collapse tabular-nums">
+            <div className={tableWrap}><table className={tableCls}>
               <thead>
                 <tr>
                   <th className={th}>Vertical</th>
@@ -117,17 +120,17 @@ function Report() {
               </tbody>
               <tfoot className="font-semibold">
                 <tr className="border-t-2 border-foreground/70">
-                  <td className="px-2 py-1.5">Total</td>
-                  <td className="px-2 py-1.5 text-right">{t.count}</td>
-                  <td className="px-2 py-1.5 text-right">{t.ongoing}</td>
-                  <td className="px-2 py-1.5 text-right">{t.completed}</td>
-                  <td className="px-2 py-1.5 text-right">{t.onHold}</td>
-                  <td className="px-2 py-1.5 text-right">{inrCompact(t.cost)}</td>
-                  <td className="px-2 py-1.5 text-right">{inrCompact(t.received)}</td>
-                  <td className="px-2 py-1.5 text-right">{inrCompact(t.pending)}</td>
+                  <td className="px-1 py-1.5">Total</td>
+                  <td className="px-1 py-1.5 text-right">{t.count}</td>
+                  <td className="px-1 py-1.5 text-right">{t.ongoing}</td>
+                  <td className="px-1 py-1.5 text-right">{t.completed}</td>
+                  <td className="px-1 py-1.5 text-right">{t.onHold}</td>
+                  <td className="whitespace-nowrap px-1 py-1.5 text-right">{inrCompact(t.cost)}</td>
+                  <td className="whitespace-nowrap px-1 py-1.5 text-right">{inrCompact(t.received)}</td>
+                  <td className="whitespace-nowrap px-1 py-1.5 text-right">{inrCompact(t.pending)}</td>
                 </tr>
               </tfoot>
-            </table>
+            </table></div>
           </Section>
         )}
 
@@ -135,7 +138,7 @@ function Report() {
           {list.length === 0 ? (
             <p className="py-6 text-center text-muted-foreground">No projects match the selected filters.</p>
           ) : (
-            <table className="w-full border-collapse tabular-nums">
+            <div className={tableWrap}><table className={tableCls}>
               <thead>
                 <tr>
                   <th className={`${th} w-8`}>#</th>
@@ -154,9 +157,9 @@ function Report() {
                     <td className={`${td} text-muted-foreground`}>{i + 1}</td>
                     <td className={td}>
                       <div className="font-medium">{p.name}</div>
-                      {p.project_head && <div className="text-xs text-muted-foreground">{p.project_head}</div>}
+                      {p.project_head && <div className="text-[11px] text-muted-foreground">{p.project_head}</div>}
                     </td>
-                    <td className={td}>{p.client_name ?? "—"}</td>
+                    <td className={`${td} [overflow-wrap:anywhere] min-w-[5.75rem]`}>{p.client_name ?? "—"}</td>
                     {!vert && <td className={td}>{vName(p.vertical_id)}</td>}
                     <td className={td}><StatusBadge s={p.status} /></td>
                     <td className={`${td} text-right`}>{progressLabel(p, vName(p.vertical_id))}</td>
@@ -165,7 +168,7 @@ function Report() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           )}
         </Section>
 

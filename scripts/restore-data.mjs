@@ -7,7 +7,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import postgres from "postgres";
 
-const TABLES = ["verticals", "users", "projects", "project_files"];
+const TABLES = ["verticals", "users", "projects", "project_files", "records"];
 
 const url = process.env.DATABASE_URL;
 const args = process.argv.slice(2);
@@ -45,10 +45,14 @@ try {
 
   await sql.begin(async (tx) => {
     // Children first, so foreign keys never block the delete.
-    for (const t of ["project_files", "projects", "sessions", "users", "verticals"]) await tx`delete from ${tx(t)}`;
+    for (const t of ["records", "project_files", "projects", "sessions", "users", "verticals"]) await tx`delete from ${tx(t)}`;
     for (const t of TABLES) {
       const rows = data.tables[t] ?? [];
-      if (rows.length) await tx`insert into ${tx(t)} select * from jsonb_populate_recordset(null::${tx(t)}, ${tx.json(rows)})`;
+      // Only the columns the file has: ones added since it was exported keep their defaults.
+      if (rows.length) {
+        const cols = Object.keys(rows[0]);
+        await tx`insert into ${tx(t)} (${tx(cols)}) select ${tx(cols)} from jsonb_populate_recordset(null::${tx(t)}, ${tx.json(rows)})`;
+      }
       console.log(`${t}: ${rows.length}`);
     }
   });

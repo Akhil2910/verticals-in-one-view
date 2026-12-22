@@ -11,12 +11,15 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/app'
+import { Route as LiveRouteImport } from './routes/live'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as AppAccountRouteImport } from './routes/app.account'
 import { Route as AppDashboardRouteImport } from './routes/app.dashboard'
+import { Route as AppRecordsRouteImport } from './routes/app.records'
 import { Route as AppReportRouteImport } from './routes/app.report'
 import { Route as AppVerticalRouteImport } from './routes/app.vertical'
 import { Route as ApiFilesIdRouteImport } from './routes/api.files.$id'
+import { Route as ApiRecordsIdRouteImport } from './routes/api.records.$id'
 import { Route as AppAdminUsersRouteImport } from './routes/app.admin.users'
 import { Route as AppAdminVerticalsRouteImport } from './routes/app.admin.verticals'
 import { Route as AppProjectsIndexRouteImport } from './routes/app.projects.index'
@@ -35,6 +38,11 @@ const AppRoute = AppRouteImport.update({
   path: '/app',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LiveRoute = LiveRouteImport.update({
+  id: '/live',
+  path: '/live',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SetupRoute = SetupRouteImport.update({
   id: '/setup',
   path: '/setup',
@@ -50,6 +58,11 @@ const AppDashboardRoute = AppDashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => AppRoute,
 } as any)
+const AppRecordsRoute = AppRecordsRouteImport.update({
+  id: '/records',
+  path: '/records',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppReportRoute = AppReportRouteImport.update({
   id: '/report',
   path: '/report',
@@ -63,6 +76,11 @@ const AppVerticalRoute = AppVerticalRouteImport.update({
 const ApiFilesIdRoute = ApiFilesIdRouteImport.update({
   id: '/api/files/$id',
   path: '/api/files/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiRecordsIdRoute = ApiRecordsIdRouteImport.update({
+  id: '/api/records/$id',
+  path: '/api/records/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppAdminUsersRoute = AppAdminUsersRouteImport.update({
@@ -104,12 +122,15 @@ const AppProjectsIdEditRoute = AppProjectsIdEditRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/app': typeof AppRouteWithChildren
+  '/live': typeof LiveRoute
   '/setup': typeof SetupRoute
   '/app/account': typeof AppAccountRoute
   '/app/dashboard': typeof AppDashboardRoute
+  '/app/records': typeof AppRecordsRoute
   '/app/report': typeof AppReportRoute
   '/app/vertical': typeof AppVerticalRoute
   '/api/files/$id': typeof ApiFilesIdRoute
+  '/api/records/$id': typeof ApiRecordsIdRoute
   '/app/admin/users': typeof AppAdminUsersRoute
   '/app/admin/verticals': typeof AppAdminVerticalsRoute
   '/app/projects/new': typeof AppProjectsNewRoute
@@ -121,12 +142,15 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/app': typeof AppRouteWithChildren
+  '/live': typeof LiveRoute
   '/setup': typeof SetupRoute
   '/app/account': typeof AppAccountRoute
   '/app/dashboard': typeof AppDashboardRoute
+  '/app/records': typeof AppRecordsRoute
   '/app/report': typeof AppReportRoute
   '/app/vertical': typeof AppVerticalRoute
   '/api/files/$id': typeof ApiFilesIdRoute
+  '/api/records/$id': typeof ApiRecordsIdRoute
   '/app/admin/users': typeof AppAdminUsersRoute
   '/app/admin/verticals': typeof AppAdminVerticalsRoute
   '/app/projects/new': typeof AppProjectsNewRoute
@@ -139,12 +163,15 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/app': typeof AppRouteWithChildren
+  '/live': typeof LiveRoute
   '/setup': typeof SetupRoute
   '/app/account': typeof AppAccountRoute
   '/app/dashboard': typeof AppDashboardRoute
+  '/app/records': typeof AppRecordsRoute
   '/app/report': typeof AppReportRoute
   '/app/vertical': typeof AppVerticalRoute
   '/api/files/$id': typeof ApiFilesIdRoute
+  '/api/records/$id': typeof ApiRecordsIdRoute
   '/app/admin/users': typeof AppAdminUsersRoute
   '/app/admin/verticals': typeof AppAdminVerticalsRoute
   '/app/projects/new': typeof AppProjectsNewRoute
@@ -158,12 +185,15 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/app'
+    | '/live'
     | '/setup'
     | '/app/account'
     | '/app/dashboard'
+    | '/app/records'
     | '/app/report'
     | '/app/vertical'
     | '/api/files/$id'
+    | '/api/records/$id'
     | '/app/admin/users'
     | '/app/admin/verticals'
     | '/app/projects/new'
@@ -175,12 +205,15 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/app'
+    | '/live'
     | '/setup'
     | '/app/account'
     | '/app/dashboard'
+    | '/app/records'
     | '/app/report'
     | '/app/vertical'
     | '/api/files/$id'
+    | '/api/records/$id'
     | '/app/admin/users'
     | '/app/admin/verticals'
     | '/app/projects/new'
@@ -192,12 +225,15 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/app'
+    | '/live'
     | '/setup'
     | '/app/account'
     | '/app/dashboard'
+    | '/app/records'
     | '/app/report'
     | '/app/vertical'
     | '/api/files/$id'
+    | '/api/records/$id'
     | '/app/admin/users'
     | '/app/admin/verticals'
     | '/app/projects/new'
@@ -210,8 +246,10 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRoute: typeof AppRouteWithChildren
+  LiveRoute: typeof LiveRoute
   SetupRoute: typeof SetupRoute
   ApiFilesIdRoute: typeof ApiFilesIdRoute
+  ApiRecordsIdRoute: typeof ApiRecordsIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -228,6 +266,13 @@ declare module '@tanstack/react-router' {
       path: '/app'
       fullPath: '/app'
       preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/live': {
+      id: '/live'
+      path: '/live'
+      fullPath: '/live'
+      preLoaderRoute: typeof LiveRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/setup': {
@@ -251,6 +296,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppDashboardRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/records': {
+      id: '/app/records'
+      path: '/records'
+      fullPath: '/app/records'
+      preLoaderRoute: typeof AppRecordsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/report': {
       id: '/app/report'
       path: '/report'
@@ -270,6 +322,13 @@ declare module '@tanstack/react-router' {
       path: '/api/files/$id'
       fullPath: '/api/files/$id'
       preLoaderRoute: typeof ApiFilesIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/records/$id': {
+      id: '/api/records/$id'
+      path: '/api/records/$id'
+      fullPath: '/api/records/$id'
+      preLoaderRoute: typeof ApiRecordsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/app/admin/users': {
@@ -327,6 +386,7 @@ declare module '@tanstack/react-router' {
 interface AppRouteChildren {
   AppAccountRoute: typeof AppAccountRoute
   AppDashboardRoute: typeof AppDashboardRoute
+  AppRecordsRoute: typeof AppRecordsRoute
   AppReportRoute: typeof AppReportRoute
   AppVerticalRoute: typeof AppVerticalRoute
   AppAdminUsersRoute: typeof AppAdminUsersRoute
@@ -341,6 +401,7 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppAccountRoute: AppAccountRoute,
   AppDashboardRoute: AppDashboardRoute,
+  AppRecordsRoute: AppRecordsRoute,
   AppReportRoute: AppReportRoute,
   AppVerticalRoute: AppVerticalRoute,
   AppAdminUsersRoute: AppAdminUsersRoute,
@@ -357,8 +418,10 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRoute: AppRouteWithChildren,
+  LiveRoute: LiveRoute,
   SetupRoute: SetupRoute,
   ApiFilesIdRoute: ApiFilesIdRoute,
+  ApiRecordsIdRoute: ApiRecordsIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import {
   Camera,
   Check,
+  CircleAlert,
   Download,
   File as FileIcon,
   FileArchive,
@@ -22,15 +23,15 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { deleteProjectFile, DOCUMENT_TYPES, listProjectFiles, MAX_FILE_BYTES, MAX_FILE_MB, PHOTO_TYPES, renameProjectFile, uploadProjectFile } from "@/lib/files.functions";
-import { fmtDate } from "@/lib/data";
+import { fmtDate, missingFiles } from "@/lib/data";
 import type { ProjectFile } from "@/lib/types";
 
 const fileUrl = (f: ProjectFile, download = false) => `/api/files/${f.id}${download ? "?download" : ""}`;
-const size = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+export const fileSize = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 const ext = (name: string) => name.split(".").pop()?.toLowerCase() ?? "";
 
 /** Icon and tint for a document, by file type. */
-function docIcon(f: ProjectFile) {
+export function docIcon(f: { file_name: string; mime_type: string }) {
   const e = ext(f.file_name);
   if (e === "pdf") return { Icon: FileText, cls: "bg-destructive/10 text-destructive" };
   if (["xls", "xlsx", "csv"].includes(e)) return { Icon: FileSpreadsheet, cls: "bg-received/10 text-received" };
@@ -49,10 +50,14 @@ export function ProjectAttachments({ projectId, canEdit }: { projectId: string; 
   const refresh = () => qc.invalidateQueries({ queryKey: key });
   const photos = files.data?.filter((f) => f.kind === "photo") ?? [];
   const docs = files.data?.filter((f) => f.kind === "document") ?? [];
+  // Images saved under Documents (scanned letters, certificates) are shown as pictures too.
+  const scans = docs.filter((f) => f.mime_type.startsWith("image/"));
+  const others = docs.filter((f) => !f.mime_type.startsWith("image/"));
+  const missing = files.data ? missingFiles(docs.length, photos.length) : null;
   const [viewing, setViewing] = useState<ProjectFile | null>(null);
 
   return (
-    <section className="overflow-hidden rounded-xl border bg-card shadow-sm">
+    <section id="files" className="scroll-mt-20 overflow-hidden rounded-xl border bg-card shadow-sm">
       <header className="flex flex-wrap items-center gap-3 border-b bg-muted/40 px-5 py-3">
         <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary"><Paperclip className="h-4 w-4" /></span>
         <div className="flex-1">
@@ -63,6 +68,11 @@ export function ProjectAttachments({ projectId, canEdit }: { projectId: string; 
         </div>
       </header>
 
+      {canEdit && missing && (
+        <p className="flex items-center gap-2 border-b bg-accent px-5 py-2.5 text-sm text-accent-foreground">
+          <CircleAlert className="h-4 w-4 shrink-0" />Required: upload {missing}. Changes to this project can be saved only after that.
+        </p>
+      )}
       {canEdit && <UploadBox projectId={projectId} onDone={refresh} />}
 
       <div className="space-y-6 p-5">
@@ -72,14 +82,7 @@ export function ProjectAttachments({ projectId, canEdit }: { projectId: string; 
             <Empty text={canEdit ? "No photos yet. Add site, event or inauguration photos above." : "No photos uploaded."} />
           ) : (
             <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-              {photos.map((f) => (
-                <li key={f.id} className="group overflow-hidden rounded-lg border bg-muted/20">
-                  <button type="button" onClick={() => setViewing(f)} className="block aspect-[4/3] w-full overflow-hidden bg-muted" aria-label={`View ${f.title}`}>
-                    <img src={fileUrl(f)} alt={f.title} loading="lazy" className="h-full w-full object-cover transition group-hover:scale-105" />
-                  </button>
-                  <FileMeta f={f} canEdit={canEdit} onChange={refresh} compact />
-                </li>
-              ))}
+              {photos.map((f) => <ImageCard key={f.id} f={f} canEdit={canEdit} onChange={refresh} onView={() => setViewing(f)} />)}
             </ul>
           )}
         </div>
@@ -89,8 +92,14 @@ export function ProjectAttachments({ projectId, canEdit }: { projectId: string; 
           {docs.length === 0 ? (
             <Empty text={canEdit ? "No documents yet. Add work orders, sanction letters, reports or certificates above." : "No documents uploaded."} />
           ) : (
-            <ul className="divide-y rounded-lg border">
-              {docs.map((f) => {
+            <div className="space-y-3">
+            {scans.length > 0 && (
+              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                {scans.map((f) => <ImageCard key={f.id} f={f} canEdit={canEdit} onChange={refresh} onView={() => setViewing(f)} />)}
+              </ul>
+            )}
+            {others.length > 0 && <ul className="divide-y rounded-lg border">
+              {others.map((f) => {
                 const { Icon, cls } = docIcon(f);
                 return (
                   <li key={f.id} className="flex items-center gap-3 px-3 py-2.5">
@@ -99,7 +108,8 @@ export function ProjectAttachments({ projectId, canEdit }: { projectId: string; 
                   </li>
                 );
               })}
-            </ul>
+            </ul>}
+            </div>
           )}
         </div>
       </div>
@@ -111,7 +121,7 @@ export function ProjectAttachments({ projectId, canEdit }: { projectId: string; 
               <DialogTitle className="font-serif">{viewing.title}</DialogTitle>
               <img src={fileUrl(viewing)} alt={viewing.title} className="max-h-[70vh] w-full rounded-md bg-muted object-contain" />
               <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span>{viewing.file_name} · {size(viewing.size_bytes)} · {viewing.uploaded_by_name ?? "—"} · {fmtDate(viewing.created_at)}</span>
+                <span>{viewing.file_name} · {fileSize(viewing.size_bytes)} · {viewing.uploaded_by_name ?? "—"} · {fmtDate(viewing.created_at)}</span>
                 <a href={fileUrl(viewing, true)} className="inline-flex items-center gap-1 font-medium text-primary hover:underline"><Download className="h-3.5 w-3.5" />Download</a>
               </div>
             </>
@@ -119,6 +129,18 @@ export function ProjectAttachments({ projectId, canEdit }: { projectId: string; 
         </DialogContent>
       </Dialog>
     </section>
+  );
+}
+
+/** An uploaded image shown as a picture; clicking it opens the full view. */
+function ImageCard({ f, canEdit, onChange, onView }: { f: ProjectFile; canEdit: boolean; onChange: () => void; onView: () => void }) {
+  return (
+    <li className="group overflow-hidden rounded-lg border bg-muted/20">
+      <button type="button" onClick={onView} className="block aspect-[4/3] w-full overflow-hidden bg-muted" aria-label={`View ${f.title}`}>
+        <img src={fileUrl(f)} alt={f.title} loading="lazy" className="h-full w-full object-cover transition group-hover:scale-105" />
+      </button>
+      <FileMeta f={f} canEdit={canEdit} onChange={onChange} compact />
+    </li>
   );
 }
 
@@ -168,7 +190,7 @@ function FileMeta({ f, canEdit, onChange, compact }: { f: ProjectFile; canEdit: 
           <div className={`font-medium ${compact ? "line-clamp-2 text-xs" : "truncate text-sm"}`} title={f.title}>{f.title}</div>
         )}
         <div className="truncate text-[11px] text-muted-foreground">
-          {compact ? `${fmtDate(f.created_at)}` : `${f.file_name} · ${size(f.size_bytes)} · ${f.uploaded_by_name ?? "—"} · ${fmtDate(f.created_at)}`}
+          {compact ? `${fmtDate(f.created_at)}` : `${f.file_name} · ${fileSize(f.size_bytes)} · ${f.uploaded_by_name ?? "—"} · ${fmtDate(f.created_at)}`}
         </div>
       </div>
       {actions}
@@ -258,7 +280,7 @@ function UploadBox({ projectId, onDone }: { projectId: string; onDone: () => voi
         <UploadCloud className="h-6 w-6 text-primary" />
         <div className="min-w-0 flex-1 text-sm">
           {file ? (
-            <><span className="font-medium">{file.name}</span> <span className="text-muted-foreground">· {size(file.size)}</span></>
+            <><span className="font-medium">{file.name}</span> <span className="text-muted-foreground">· {fileSize(file.size)}</span></>
           ) : (
             <span className="text-muted-foreground">
               Drop a {kind} here, or{" "}

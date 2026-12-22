@@ -2,7 +2,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, FolderKanban, IndianRupee, Search, type LucideIcon } from "lucide-react";
 import { verticalStyle } from "@/lib/vertical-style";
-import { fmtDate, inr, inrBoth, inrCompact, pct, searchText, totals, yetToReceive, progressNotApplicable, type Project, type Vertical } from "@/lib/data";
+import { fmtDate, inr, inrExact, inrCompact, pct, searchText, totalHours, totals, yetToReceive, progressNotApplicable, type Project, type Vertical } from "@/lib/data";
 
 export const STATUSES = ["Ongoing", "Completed", "On hold"] as const;
 
@@ -337,12 +337,18 @@ export function ProjectDetail({ p, verticalName, heading }: { p: Project; vertic
       ["14. Expected date of completion", p.expected_completion ? fmtDate(p.expected_completion) : null],
     ]],
     ["Financials", [
-      ["9. Total Project Cost / Sanctioned Amount", inrBoth(p.total_cost)],
-      ["10. Amount received", inrBoth(p.amount_received)],
-      ["11. Amount yet to be received", inrBoth(yetToReceive(p))],
-      ["12. Expenditure incurred", inrBoth(p.expenditure)],
-      ["13. Amount receivable", inrBoth(p.amount_receivable)],
+      ["9. Total Project Cost / Sanctioned Amount", inrExact(p.total_cost)],
+      ["10. Amount received", inrExact(p.amount_received)],
+      ["11. Amount yet to be received", inrExact(yetToReceive(p))],
+      ["13. Amount receivable", inrExact(p.amount_receivable)],
       ["Partner vendors", p.partner_vendors?.length ? <VendorTable vendors={p.partner_vendors} /> : null],
+    ]],
+    ["Expenditure incurred", [
+      ["Man hours spent, by role", p.man_hours?.length ? <ManHoursTable p={p} /> : null],
+      ["Travel expenses", inrExact(p.travel_expenses)],
+      ["Equipment expenses", inrExact(p.equipment_expenses)],
+      ["Miscellaneous expenses", inrExact(p.misc_expenses)],
+      ["12. Total expenditure incurred", <span className="font-semibold">{inrExact(p.expenditure)}</span>],
     ]],
     ["Other", [
       ["15. Major issues / constraints / pending matters", p.issues],
@@ -372,6 +378,27 @@ export function ProjectDetail({ p, verticalName, heading }: { p: Project; vertic
   );
 }
 
+function ManHoursTable({ p }: { p: Project }) {
+  return (
+    <table className="w-full text-sm">
+      <tbody>
+        {p.man_hours.map((m, i) => (
+          <tr key={i} className="border-b">
+            <td className="py-1 pr-3 align-top font-medium">{m.role}</td>
+            <td className="whitespace-nowrap py-1 pr-3 text-right align-top tabular-nums">{Number(m.hours).toLocaleString("en-IN")} hours</td>
+            <td className="whitespace-nowrap py-1 text-right align-top tabular-nums text-muted-foreground">{m.amount == null ? "—" : inrExact(m.amount)}</td>
+          </tr>
+        ))}
+        <tr className="font-semibold">
+          <td className="py-1 pr-3">Total</td>
+          <td className="whitespace-nowrap py-1 pr-3 text-right tabular-nums">{totalHours(p).toLocaleString("en-IN")} hours</td>
+          <td />
+        </tr>
+      </tbody>
+    </table>
+  );
+}
+
 function VendorTable({ vendors }: { vendors: Project["partner_vendors"] }) {
   return (
     <table className="w-full text-sm">
@@ -380,7 +407,7 @@ function VendorTable({ vendors }: { vendors: Project["partner_vendors"] }) {
           <tr key={i} className="border-b last:border-b-0">
             <td className="py-1 pr-3 align-top font-medium">{v.name}</td>
             <td className="py-1 pr-3 align-top text-muted-foreground">{v.scope ?? "—"}</td>
-            <td className="whitespace-nowrap py-1 text-right align-top tabular-nums">{v.amount == null ? "—" : inrBoth(v.amount)}</td>
+            <td className="whitespace-nowrap py-1 text-right align-top tabular-nums">{v.amount == null ? "—" : inrExact(v.amount)}</td>
           </tr>
         ))}
       </tbody>

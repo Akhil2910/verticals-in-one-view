@@ -5,7 +5,7 @@
 // - only admins change verticals
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import type { Me } from "./data";
+import { missingFiles, type Me } from "./data";
 import type { Project, Vertical } from "./types";
 
 // Loaded inside handlers so the server-only modules never reach the browser bundle.
@@ -41,6 +41,12 @@ const projectInput = z.object({
   partner_vendors: z
     .array(z.object({ name: z.string().trim().min(1, "Every vendor needs a name.").max(200), scope: z.string().trim().max(500).nullable().transform((s) => s || null), amount: money.nullable() }))
     .max(50),
+  man_hours: z
+    .array(z.object({ role: z.string().trim().min(1, "Every man-hours row needs a role.").max(200), hours: z.number().min(0).max(1e7), amount: money.nullable() }))
+    .max(50),
+  travel_expenses: money,
+  equipment_expenses: money,
+  misc_expenses: money,
 });
 
 // ---------- Session ----------
@@ -161,7 +167,7 @@ export const createProject = createServerFn({ method: "POST" })
     const me = await requireUser(["admin", "vertical_head"]);
     if (me.role === "vertical_head" && data.vertical_id !== me.vertical_id) throw new Error("You can only add projects to your own vertical.");
     const [row] = await db()<{ id: string }[]>`
-      insert into projects ${db()({ ...data, partner_vendors: db().json(data.partner_vendors), updated_by: me.id, updated_by_name: me.full_name ?? me.email })}
+      insert into projects ${db()({ ...data, partner_vendors: db().json(data.partner_vendors), man_hours: db().json(data.man_hours), updated_by: me.id, updated_by_name: me.full_name ?? me.email })}
       returning id`;
     return row;
   });
@@ -175,8 +181,13 @@ export const updateProject = createServerFn({ method: "POST" })
     if (!p) throw new Error("Project not found.");
     if (me.role === "vertical_head" && (p.vertical_id !== me.vertical_id || data.values.vertical_id !== me.vertical_id))
       throw new Error("You can only edit projects in your own vertical.");
+    const [files] = await db()<{ documents: number; photos: number }[]>`
+      select count(*) filter (where kind = 'document')::int as documents, count(*) filter (where kind = 'photo')::int as photos
+      from project_files where project_id = ${data.id}`;
+    const missing = missingFiles(files!.documents, files!.photos);
+    if (missing) throw new Error(`Upload ${missing} under “Documents & photos” before saving.`);
     await db()`
-      update projects set ${db()({ ...data.values, partner_vendors: db().json(data.values.partner_vendors), updated_by: me.id, updated_by_name: me.full_name ?? me.email })}, updated_at = now()
+      update projects set ${db()({ ...data.values, partner_vendors: db().json(data.values.partner_vendors), man_hours: db().json(data.values.man_hours), updated_by: me.id, updated_by_name: me.full_name ?? me.email })}, updated_at = now()
       where id = ${data.id}`;
     return { ok: true };
   });

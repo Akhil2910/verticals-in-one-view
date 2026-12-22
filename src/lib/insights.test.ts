@@ -6,7 +6,7 @@ const base: Project = {
   id: "x", vertical_id: "v", name: "P", project_head: null, team_members: null, start_date: null, end_date: null,
   status: "Ongoing", progress_notes: null, physical_progress: 0, physical_progress_not_applicable: false,
   milestones_completed: null, milestones_pending: null, total_cost: 0, amount_received: 0, expenditure: 0,
-  amount_receivable: 0, expected_completion: null, issues: null, other_info: null, participants: null, client_name: null, partner_vendors: [],
+  amount_receivable: 0, expected_completion: null, issues: null, other_info: null, participants: null, client_name: null, partner_vendors: [], man_hours: [], travel_expenses: 0, equipment_expenses: 0, misc_expenses: 0,
   updated_by: null, updated_by_name: null, created_at: "2026-10-01T00:00:00.000Z", updated_at: "2026-10-30T00:00:00.000Z",
 };
 const p = (o: Partial<Project>): Project => ({ ...base, id: Math.random().toString(36), ...o });

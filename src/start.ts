@@ -4,6 +4,7 @@ import { renderErrorPage } from "./lib/error-page";
 
 const errorMiddleware = createMiddleware().server(async ({ next }) => {
   try {
+    await (await import("@/server/migrate.server")).migrated();
     return await next();
   } catch (error) {
     if (error != null && typeof error === "object" && "statusCode" in error) {
