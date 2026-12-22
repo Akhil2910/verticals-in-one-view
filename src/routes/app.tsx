@@ -1,7 +1,7 @@
 import { createFileRoute, Link, Outlet, redirect, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Archive, CalendarClock, LayoutDashboard, FolderKanban, MonitorPlay, Layers, List, Users, FileText, KeyRound, LogOut, Menu, Plus, X } from "lucide-react";
+import { Archive, CalendarClock, ExternalLink, LayoutDashboard, FolderKanban, MonitorPlay, Layers, List, Users, FileText, KeyRound, LogOut, Menu, Plus, X } from "lucide-react";
 import { signOut as endSession } from "@/lib/api.functions";
 import { fetchMe, projectsQuery, verticalsQuery } from "@/lib/data";
 import { verticalStyle } from "@/lib/vertical-style";
@@ -20,9 +20,20 @@ export const Route = createFileRoute("/app")({
 });
 
 const linkCls =
-  "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground";
+  "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground";
 // Current page: lifted background, white text and a thin light-blue marker on the left.
 const activeCls = { className: "!bg-white/10 !text-white shadow-[inset_3px_0_0_var(--sidebar-primary)]" };
+
+function NavGroup({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
+  return (
+    <section aria-label={title}>
+      <h2 className="flex justify-between px-3 pb-1.5 font-sans text-[11px] font-semibold uppercase tracking-[0.12em] text-sidebar-foreground/55">
+        {title}{note && <span className="font-normal normal-case tracking-normal">{note}</span>}
+      </h2>
+      <div className="flex flex-col gap-0.5">{children}</div>
+    </section>
+  );
+}
 
 function AppLayout() {
   const { me } = Route.useRouteContext();
@@ -46,42 +57,45 @@ function AppLayout() {
   const roleLabel = me.role === "admin" ? "Administrator" : me.role === "official" ? "Official" : "Vertical Head";
   const initials = (me.name ?? "U").split(" ").map((s: string) => s[0]).join("").slice(0, 2).toUpperCase();
 
+  const isHead = me.role === "vertical_head";
+  const isAdmin = me.role === "admin";
+  // The verticals list is the only one that grows, so it comes last and never pushes the menu out of reach.
   const nav = (
-    <nav className="flex flex-col gap-1" onClick={() => setOpen(false)}>
-      <div className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-sidebar-foreground/50">Menu</div>
-      {me.role !== "vertical_head" && <Link to="/app/dashboard" className={linkCls} activeProps={activeCls}><LayoutDashboard className="h-4 w-4" />Dashboard</Link>}
-      {me.role === "vertical_head" && <Link to="/app/vertical" className={linkCls} activeProps={activeCls}><FolderKanban className="h-4 w-4" />My Projects</Link>}
-      {me.role !== "vertical_head" && <Link to="/app/projects" activeOptions={{ exact: true, includeSearch: false }} className={linkCls} activeProps={activeCls}><List className="h-4 w-4" />All projects</Link>}
-      {me.role === "admin" && <Link to="/app/projects/new" className={linkCls} activeProps={activeCls}><Plus className="h-4 w-4" />New project</Link>}
-      <Link to="/app/report" className={linkCls} activeProps={activeCls}><FileText className="h-4 w-4" />Reports</Link>
-      {me.role !== "vertical_head" && <Link to="/app/records" className={linkCls} activeProps={activeCls}><Archive className="h-4 w-4" />Audits &amp; reports</Link>}
-      <Link to="/app/room" className={linkCls} activeProps={activeCls}><CalendarClock className="h-4 w-4" />Conference room</Link>
-      <a href="/live" target="_blank" rel="noreferrer" className={linkCls}><MonitorPlay className="h-4 w-4" />Live presentation</a>
-      <Link to="/app/account" className={linkCls} activeProps={activeCls}><KeyRound className="h-4 w-4" />Change password</Link>
+    <nav className="space-y-5" onClick={() => setOpen(false)}>
+      <NavGroup title="Projects">
+        {isHead && <Link to="/app/vertical" className={linkCls} activeProps={activeCls}><FolderKanban className="h-4 w-4" />My projects</Link>}
+        {!isHead && <Link to="/app/dashboard" className={linkCls} activeProps={activeCls}><LayoutDashboard className="h-4 w-4" />Dashboard</Link>}
+        {!isHead && <Link to="/app/projects" activeOptions={{ exact: true, includeSearch: false }} className={linkCls} activeProps={activeCls}><List className="h-4 w-4" />All projects</Link>}
+        {isAdmin && <Link to="/app/projects/new" className={linkCls} activeProps={activeCls}><Plus className="h-4 w-4" />New project</Link>}
+        <Link to="/app/report" className={linkCls} activeProps={activeCls}><FileText className="h-4 w-4" />Project reports</Link>
+      </NavGroup>
+      <NavGroup title="Institute">
+        <Link to="/app/room" className={linkCls} activeProps={activeCls}><CalendarClock className="h-4 w-4" />Conference room</Link>
+        {!isHead && <Link to="/app/records" className={linkCls} activeProps={activeCls}><Archive className="h-4 w-4" />Audits &amp; reports</Link>}
+        <a href="/live" target="_blank" rel="noreferrer" title="Opens in a new tab" className={linkCls}><MonitorPlay className="h-4 w-4" />Live presentation<ExternalLink className="ml-auto h-3.5 w-3.5 opacity-50" /></a>
+      </NavGroup>
+      {isAdmin && (
+        <NavGroup title="Administration">
+          <Link to="/app/admin/users" className={linkCls} activeProps={activeCls}><Users className="h-4 w-4" />Manage users</Link>
+          <Link to="/app/admin/verticals" className={linkCls} activeProps={activeCls}><Layers className="h-4 w-4" />Manage verticals</Link>
+        </NavGroup>
+      )}
       {showVerticals && verticals.data && (
-        <>
-          <div className="px-3 pb-1 pt-5 text-[10px] font-semibold uppercase tracking-[0.2em] text-sidebar-foreground/50">Verticals</div>
+        <NavGroup title="Verticals" note="Projects">
           {verticals.data.map((v) => (
             <Link
               key={v.id}
               to="/app/verticals/$id"
               params={{ id: v.id }}
-              className="flex items-center gap-2 rounded-md px-3 py-1.5 text-[13px] text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-              activeProps={{ className: "!bg-sidebar-accent !text-sidebar-accent-foreground" }}
+              className="flex items-start gap-3 rounded-lg px-3 py-1.5 text-[13px] leading-snug text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+              activeProps={activeCls}
             >
-              <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: verticalStyle(v, verticals.data).color }} />
-              <span className="min-w-0 flex-1 truncate">{v.name}</span>
-              <span className={`tabular-nums text-[11px] ${countFor(v.id) ? "text-sidebar-primary" : "text-sidebar-foreground/40"}`}>{countFor(v.id)}</span>
+              <span className="mx-1 mt-[5px] h-2 w-2 shrink-0 rounded-full" style={{ background: verticalStyle(v, verticals.data).color }} />
+              <span className="min-w-0 flex-1">{v.name}</span>
+              <span className={`tabular-nums text-xs leading-[18px] ${countFor(v.id) ? "font-semibold text-sidebar-primary" : "text-sidebar-foreground/40"}`}>{countFor(v.id)}</span>
             </Link>
           ))}
-        </>
-      )}
-      {me.role === "admin" && (
-        <>
-          <div className="px-3 pb-2 pt-5 text-[10px] font-semibold uppercase tracking-[0.2em] text-sidebar-foreground/50">Administration</div>
-          <Link to="/app/admin/verticals" className={linkCls} activeProps={activeCls}><Layers className="h-4 w-4" />Verticals</Link>
-          <Link to="/app/admin/users" className={linkCls} activeProps={activeCls}><Users className="h-4 w-4" />Users</Link>
-        </>
+        </NavGroup>
       )}
     </nav>
   );
@@ -98,7 +112,7 @@ function AppLayout() {
             <button className="p-1 lg:hidden" onClick={() => setOpen(false)} aria-label="Close menu"><X className="h-5 w-5" /></button>
           </div>
         </div>
-        <div className="flex-1 overflow-y-auto px-3 py-5">{nav}</div>
+        <div className="flex-1 overflow-y-auto px-3 py-4 [scrollbar-color:rgb(255_255_255/0.2)_transparent] [scrollbar-width:thin]">{nav}</div>
         <div className="border-t border-sidebar-border p-4">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-full bg-sidebar-primary text-sm font-bold text-sidebar-primary-foreground">{initials}</div>
@@ -106,7 +120,10 @@ function AppLayout() {
               <div className="truncate text-sm font-medium">{me.name}</div>
               <div className="truncate text-xs text-sidebar-foreground/60">{roleLabel}</div>
             </div>
-            <button onClick={signOut} aria-label="Sign out" className="rounded-md p-2 text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
+            <Link to="/app/account" onClick={() => setOpen(false)} aria-label="Change password" title="Change password" className="-mr-2 rounded-md p-2 text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground" activeProps={{ className: "!bg-white/10 !text-white" }}>
+              <KeyRound className="h-4 w-4" />
+            </Link>
+            <button onClick={signOut} aria-label="Sign out" title="Sign out" className="rounded-md p-2 text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
               <LogOut className="h-4 w-4" />
             </button>
           </div>

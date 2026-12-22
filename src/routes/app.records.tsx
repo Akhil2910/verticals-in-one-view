@@ -53,7 +53,7 @@ function Records() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Administration" title="Audits & reports" description="Institute-wide files that do not belong to a single project.">
+      <PageHeader eyebrow="Institute" title="Audits & reports" description="Institute-wide files that do not belong to a single project.">
         <Button asChild variant="outline" className="h-9"><a href="/live" target="_blank" rel="noreferrer"><MonitorPlay className="h-4 w-4" />Live presentation</a></Button>
       </PageHeader>
       {canEdit && <Upload onDone={refresh} />}
