@@ -1,30 +1,11 @@
 // Derived figures for the dashboard. Pure functions of the project list, so they're easy to test.
 import { progressNotApplicable, yetToReceive, type Project, type Vertical } from "./data";
 
-const DAY = 86_400_000;
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 
-/** The date a project is meant to finish: expected completion if given, else the proposed end date. */
-export const dueDate = (p: Pick<Project, "expected_completion" | "end_date">) => p.expected_completion ?? p.end_date;
-
-export type Attention = {
-  overdue: Project[];
-  duesOnCompleted: Project[];
-  dueSoon: Project[];
-};
-
-/** Projects behind the due-date and payment headline figures, as of `today`. */
-export function attention(projects: Project[], today = new Date(), soonDays = 90): Attention {
-  const t = iso(today);
-  const soon = iso(new Date(today.getTime() + soonDays * DAY));
-  const open = projects.filter((p) => p.status !== "Completed");
-  const byDue = (a: Project, b: Project) => (dueDate(a) ?? "").localeCompare(dueDate(b) ?? "");
-  return {
-    overdue: open.filter((p) => p.status === "Ongoing" && dueDate(p) && dueDate(p)! < t).sort(byDue),
-    duesOnCompleted: projects.filter((p) => p.status === "Completed" && yetToReceive(p) > 0).sort((a, b) => yetToReceive(b) - yetToReceive(a)),
-    dueSoon: open.filter((p) => p.status === "Ongoing" && dueDate(p) && dueDate(p)! >= t && dueDate(p)! <= soon).sort(byDue),
-  };
-}
+/** Completed projects with money still to come in, largest amount first. */
+export const duesOnCompleted = (projects: Project[]) =>
+  projects.filter((p) => p.status === "Completed" && yetToReceive(p) > 0).sort((a, b) => yetToReceive(b) - yetToReceive(a));
 
 /** Indian financial year (April–March) containing a date, e.g. "2026-27". */
 export function fyOf(date: string) {
@@ -111,32 +92,11 @@ export function averageProgress(projects: Project[], verticals: Pick<Vertical, "
   return { percent: measured.length ? Math.round(sum / measured.length) : null, projects: measured.length };
 }
 
-/** Share of a project's time that has passed (0–100), or null without usable dates. */
-export function timeUsed(p: Pick<Project, "start_date" | "expected_completion" | "end_date">, today = new Date()) {
-  const due = dueDate(p);
-  if (!p.start_date || !due || due <= p.start_date) return null;
-  const start = Date.parse(p.start_date);
-  return Math.round(Math.min(1, Math.max(0, (Date.parse(iso(today)) - start) / (Date.parse(due) - start))) * 100);
-}
-
-/** Points by which time used may run ahead of work done before a project counts as behind. */
-export const BEHIND_BY = 20;
-
-/** Every ongoing project in exactly one group, in the order given. */
-export function schedule(projects: Project[], verticals: Pick<Vertical, "id" | "name">[], today = new Date()) {
-  const out = { overdue: [] as Project[], behind: [] as Project[], onTrack: [] as Project[], unknown: [] as Project[] };
-  const measured = new Set(measuredProgress(projects, verticals));
-  for (const p of projects) {
-    if (p.status !== "Ongoing") continue;
-    const due = dueDate(p);
-    const used = timeUsed(p, today);
-    if (due && due < iso(today)) out.overdue.push(p);
-    else if (used === null || !measured.has(p)) out.unknown.push(p);
-    else if (used - Number(p.physical_progress) >= BEHIND_BY) out.behind.push(p);
-    else out.onTrack.push(p);
-  }
-  return out;
-}
+/** Ongoing projects with work already done, furthest along first; equal progress goes by cost. */
+export const furthestAlong = (projects: Project[], verticals: Pick<Vertical, "id" | "name">[]) =>
+  measuredProgress(projects, verticals)
+    .filter((p) => Number(p.physical_progress) > 0)
+    .sort((a, b) => Number(b.physical_progress) - Number(a.physical_progress) || Number(b.total_cost) - Number(a.total_cost));
 
 /** Projects started and their total cost per financial year (by commencement date), oldest first. */
 export function byFinancialYear(projects: Project[]) {

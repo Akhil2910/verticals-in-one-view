@@ -1,13 +1,12 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
-import { ArrowRight, Info } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { verticalStyle } from "@/lib/vertical-style";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { fmtDate, inCrores, inr, inrCompact, pct, yetToReceive, type Project, type Vertical } from "@/lib/data";
 import { SIZE_BANDS, applyView, type ProjectView } from "@/lib/drill";
-import { clientKey, distinctClients, dueDate, measuredProgress, monthLabel, monthlyTrend, schedule, timeUsed, type Attention } from "@/lib/insights";
-import { Donut, Ring } from "./charts";
+import { clientKey, distinctClients, furthestAlong, monthLabel, monthlyTrend } from "@/lib/insights";
 import { Columns } from "./columns";
 import { Drill } from "./drill";
 
@@ -135,20 +134,12 @@ function ago(isoTime: string) {
   return fmtDate(isoTime);
 }
 
-export function Panel({ id, title, hint, info, action, className = "", children }: { id?: string; title: string; hint?: string; /** Explanation behind a small “i”. */ info?: string; action?: React.ReactNode; className?: string; children: React.ReactNode }) {
+export function Panel({ id, title, hint, action, className = "", children }: { id?: string; title: string; hint?: string; action?: React.ReactNode; className?: string; children: React.ReactNode }) {
   return (
     <section id={id} className={`scroll-mt-32 rounded-2xl border bg-card p-5 shadow-sm transition-shadow duration-200 hover:shadow-md ${className}`}>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h3 className="flex items-center gap-1.5 font-serif text-lg font-semibold leading-snug">
-            {title}
-            {info && (
-              <span tabIndex={0} className="no-print group relative inline-flex font-sans text-muted-foreground outline-none hover:text-brand focus:text-brand" aria-label={info}>
-                <Info className="h-4 w-4" />
-                <span role="tooltip" className="pointer-events-none absolute -right-2 top-6 z-20 hidden w-60 rounded-lg sm:left-1/2 sm:right-auto sm:-translate-x-1/2 bg-primary px-3 py-2 text-xs font-normal leading-relaxed text-primary-foreground shadow-lg group-hover:block group-focus:block">{info}</span>
-              </span>
-            )}
-          </h3>
+          <h3 className="font-serif text-lg font-semibold leading-snug">{title}</h3>
           {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
         </div>
         {action}
@@ -269,77 +260,48 @@ export function PaymentPanel({ projects, verticals, base = {} }: { projects: Pro
   );
 }
 
-/** Whether ongoing work keeps pace with its dates: four groups, and the costliest projects running late. */
-export function SchedulePanel({ projects, verticals, base = {}, n = 4 }: { projects: Project[]; verticals: Vertical[]; base?: ProjectView; n?: number }) {
-  const navigate = useNavigate();
-  const s = schedule(projects, verticals);
-  const slices = [
-    { key: "overdue", label: "Past due date", value: s.overdue.length, color: "var(--alert)" },
-    { key: "behind", label: "Behind", value: s.behind.length, color: "color-mix(in oklch, var(--alert) 50%, white)" },
-    { key: "on-track", label: "On schedule", value: s.onTrack.length, color: "var(--ongoing)" },
-    { key: "no-schedule", label: "Not known", value: s.unknown.length, color: "#c3cad5" },
-  ];
-  const late = [...s.overdue, ...s.behind].sort((a, b) => Number(b.total_cost) - Number(a.total_cost));
+/** One project per row with a bar; the row opens the project. */
+function ProjectBars({ rows }: { rows: { p: Project; display: string; width: number; color: string }[] }) {
   return (
-    <Panel title="Is ongoing work on schedule?" info="Behind: the time used is 20 points or more ahead of the work done. Not known: dates are missing, or progress does not apply." className="min-w-0">
-      <Donut counts size={168} slices={slices} center={String(slices.reduce((a, x) => a + x.value, 0))} centerLabel="ongoing" onSelect={(show) => navigate({ to: "/app/projects", search: { ...base, show } })} />
-      {late.length > 0 && (
-        <div className="mt-5 border-t pt-4">
-          <div className="mb-1 flex flex-wrap justify-between gap-3 px-2 text-xs text-muted-foreground"><span>Costliest running late</span><span className="flex gap-4"><Key color="bg-ongoing">Work done</Key><span className="flex items-center gap-1.5"><span className="h-3 w-0.5 bg-alert" />Time used</span></span></div>
-          <ul>
-            {late.slice(0, n).map((p) => {
-              const used = timeUsed(p);
-              const done = Number(p.physical_progress);
-              return (
-                <li key={p.id}>
-                  <Link to="/app/projects/$id" params={{ id: p.id }} title={`${p.name}: ${done}% of the work done${used === null ? "" : `, ${used}% of the time used`}`} className="block rounded-lg px-2 py-1.5 transition duration-200 hover:bg-accent active:scale-[0.99]">
-                    <div className="flex items-baseline gap-3 text-sm"><span className="min-w-0 flex-1 truncate">{p.name}</span><span className="font-semibold tabular-nums">{done}%</span></div>
-                    <div className="relative mb-1 mt-1.5 h-2 rounded-full bg-muted">
-                      <div className="grow-x h-full rounded-full bg-ongoing" style={{ width: `${done}%` }} />
-                      {used !== null && <div className="absolute -inset-y-1 w-0.5 bg-alert" style={{ left: `min(${used}%, calc(100% - 2px))` }} />}
-                    </div>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-          {late.length > n && <div className="mt-2 px-2"><SeeAll view={{ ...base, show: "late" }} n={late.length} /></div>}
-        </div>
-      )}
+    <ol className="space-y-1">
+      {rows.map(({ p, display, width, color }) => (
+        <li key={p.id}>
+          <Link to="/app/projects/$id" params={{ id: p.id }} title={p.name} className="group block rounded-lg px-2 py-1.5 transition duration-200 hover:bg-accent active:scale-[0.99]">
+            <div className="flex items-baseline gap-3 text-sm"><span className="min-w-0 flex-1 truncate group-hover:text-primary">{p.name}</span><span className="shrink-0 font-semibold tabular-nums">{display}</span></div>
+            <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-muted"><div className={`grow-x h-full rounded-full ${color}`} style={{ width: `${Math.max(2, width)}%` }} /></div>
+          </Link>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** The ongoing projects with the most work done. Nothing at all when none has begun. */
+export function ProgressPanel({ projects, verticals, base = {}, n = 6 }: { projects: Project[]; verticals: Vertical[]; base?: ProjectView; n?: number }) {
+  const all = furthestAlong(projects, verticals);
+  if (!all.length) return null;
+  return (
+    <Panel title="Ongoing work, furthest along" hint="Share of the work done." className="min-w-0">
+      <ProjectBars rows={all.slice(0, n).map((p) => ({ p, display: `${Number(p.physical_progress)}%`, width: Number(p.physical_progress), color: "bg-ongoing" }))} />
+      {all.length > n && <div className="mt-2 px-2"><SeeAll view={{ ...base, show: "under-way" }} n={all.length} /></div>}
     </Panel>
   );
 }
 
-/** Ongoing projects due in the next 90 days, soonest first, with how far along they are. */
-export function DeadlinesPanel({ projects, verticals, attention, base = {}, n = 7 }: { projects: Project[]; verticals: Vertical[]; attention: Attention; base?: ProjectView; n?: number }) {
-  const measured = new Set(measuredProgress(projects, verticals));
-  const list = attention.dueSoon;
-  // Whole days from today's date to the due date, both taken as UTC midnights.
-  const today = Date.parse(new Date().toISOString().slice(0, 10));
-  const daysLeft = (p: Project) => Math.round((Date.parse(dueDate(p)!) - today) / 86_400_000);
-  const inDays = (d: number) => (d === 0 ? "Today" : d === 1 ? "Tomorrow" : `In ${d} days`);
-  const part = (p: Project, o: Intl.DateTimeFormatOptions) => new Date(`${dueDate(p)}T00:00:00`).toLocaleDateString("en-IN", o);
+/** What has been delivered: completed projects by cost, or by people trained. Nothing when there are none to rank. */
+export function CompletedPanel({ projects, base = {}, n = 6 }: { projects: Project[]; base?: ProjectView; n?: number }) {
+  const [picked, setBy] = useState<"cost" | "trained">("cost");
+  const done = projects.filter((p) => p.status === "Completed");
+  const value = { cost: (p: Project) => Number(p.total_cost), trained: (p: Project) => p.participants ?? 0 };
+  const options = ([["cost", "By cost"], ["trained", "People trained"]] as const).filter(([k]) => done.some((p) => value[k](p) > 0));
+  if (!options.length) return null;
+  const by = options.some(([k]) => k === picked) ? picked : options[0]![0];
+  const amount = value[by];
+  const all = done.filter((p) => amount(p) > 0).sort((a, b) => amount(b) - amount(a));
   return (
-    <Panel title="Finishing in the next 90 days" className="min-w-0">
-      {list.length === 0 ? (
-        <p className="py-6 text-center text-sm text-muted-foreground">No ongoing project is due in the next 90 days.</p>
-      ) : (
-        <ul className="space-y-1">
-          {list.slice(0, n).map((p) => (
-            <li key={p.id}>
-              <Link to="/app/projects/$id" params={{ id: p.id }} title={`${p.name} · due ${fmtDate(dueDate(p))}`} className="group flex items-center gap-3 rounded-xl p-2 transition duration-200 hover:bg-accent active:scale-[0.99]">
-                <span className="w-12 shrink-0 overflow-hidden rounded-lg border bg-card text-center transition-colors group-hover:border-brand/50">
-                  <span className="block bg-brand/10 text-[10px] font-semibold uppercase leading-4 text-brand">{part(p, { month: "short" })}</span>
-                  <span className="block font-serif text-lg font-semibold leading-6 tabular-nums">{part(p, { day: "numeric" })}</span>
-                </span>
-                <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{p.name}</span><span className="block text-xs text-muted-foreground">{inDays(daysLeft(p))}</span></span>
-                {measured.has(p) && <Ring value={Number(p.physical_progress)} color="var(--ongoing)" size={42} width={10}><span className="text-[10px]">{Number(p.physical_progress)}%</span></Ring>}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-      {list.length > n && <div className="mt-2 px-2"><SeeAll view={{ ...base, show: "due-soon" }} n={list.length} /></div>}
+    <Panel title="Completed projects" hint={by === "cost" ? "₹ Crores." : "Number of people trained."} className="min-w-0" action={options.length > 1 && <Toggle options={options} value={by} onChange={setBy} label="Rank by" />}>
+      <ProjectBars key={by} rows={all.slice(0, n).map((p) => ({ p, display: by === "cost" ? inCrores(amount(p)) : amount(p).toLocaleString("en-IN"), width: (amount(p) / amount(all[0]!)) * 100, color: by === "cost" ? "bg-completed" : "bg-spent" }))} />
+      {all.length > n && <div className="mt-2 px-2"><SeeAll view={{ ...base, status: "Completed", show: by === "cost" ? "costed" : "trained" }} n={all.length} /></div>}
     </Panel>
   );
 }

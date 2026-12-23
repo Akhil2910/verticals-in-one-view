@@ -2,7 +2,7 @@
 // behind that figure. Lives in the URL of /app/projects, on top of the dashboard's own filters.
 import { yetToReceive, type Project, type Vertical } from "./data";
 import { applyFilters, parseFilters, periodLabel, type DashboardFilters } from "./filters";
-import { attention, clientKey, fyOf, measuredProgress, monthLabel, schedule } from "./insights";
+import { clientKey, duesOnCompleted, furthestAlong, fyOf, measuredProgress, monthLabel } from "./insights";
 
 const cost = (p: Project) => Number(p.total_cost);
 const CRORE = 1e7;
@@ -28,13 +28,8 @@ const SHOWS = new Map<string, { label: string; pick: Pick }>([
   ["spent", { label: "With expenditure", pick: (ps) => ps.filter((p) => Number(p.expenditure) > 0) }],
   ["trained", { label: "With people trained", pick: (ps) => ps.filter((p) => (p.participants ?? 0) > 0) }],
   ["progress", { label: "Ongoing, progress measured", pick: measuredProgress }],
-  ["overdue", { label: "Past the due date", pick: (ps) => attention(ps).overdue }],
-  ["behind", { label: "Behind schedule", pick: (ps, vs) => schedule(ps, vs).behind }],
-  ["late", { label: "Past due or behind schedule", pick: (ps, vs) => { const s = schedule(ps, vs); return [...s.overdue, ...s.behind]; } }],
-  ["on-track", { label: "On schedule", pick: (ps, vs) => schedule(ps, vs).onTrack }],
-  ["no-schedule", { label: "Ongoing, schedule not known", pick: (ps, vs) => schedule(ps, vs).unknown }],
-  ["due-soon", { label: "Due in the next 90 days", pick: (ps) => attention(ps).dueSoon }],
-  ["payment-due", { label: "Completed, payment due", pick: (ps) => attention(ps).duesOnCompleted }],
+  ["under-way", { label: "Ongoing, work under way", pick: furthestAlong }],
+  ["payment-due", { label: "Completed, payment due", pick: duesOnCompleted }],
   ...SIZE_BANDS.map((b) => [b.key, { label: b.key === "size-0" ? b.label : `Cost: ${b.label}`, pick: inBand(b) }] as [string, { label: string; pick: Pick }]),
 ]);
 

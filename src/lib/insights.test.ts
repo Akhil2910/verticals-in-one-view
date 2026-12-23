@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attention, averageProgress, byFinancialYear, byTotalCost, financialYears, fyOf, fyRange, monthlyTrend, schedule, timeUsed } from "./insights";
+import { averageProgress, byFinancialYear, byTotalCost, duesOnCompleted, financialYears, furthestAlong, fyOf, fyRange, monthlyTrend } from "./insights";
 import type { Project } from "./types";
 
 const base: Project = {
@@ -12,16 +12,11 @@ const base: Project = {
 const p = (o: Partial<Project>): Project => ({ ...base, id: Math.random().toString(36), ...o });
 const today = new Date("2026-11-02T10:00:00Z");
 
-describe("attention", () => {
-  it("flags ongoing work past its expected completion, falling back to the end date", () => {
-    const a = attention([p({ expected_completion: "2026-10-31" }), p({ end_date: "2026-11-01" }), p({ expected_completion: "2026-11-05" })], today);
-    expect(a.overdue).toHaveLength(2);
-    expect(a.dueSoon).toHaveLength(1);
-  });
-  it("does not call completed projects overdue, but lists money still due on them", () => {
-    const a = attention([p({ status: "Completed", end_date: "2026-01-01", total_cost: 100, amount_received: 40 })], today);
-    expect(a.overdue).toHaveLength(0);
-    expect(a.duesOnCompleted).toHaveLength(1);
+describe("dues on completed work", () => {
+  it("lists completed projects with money still to come, largest first", () => {
+    const done = { status: "Completed" as const, total_cost: 100 };
+    const list = [p({ ...done, amount_received: 40 }), p({ ...done, amount_received: 10 }), p({ ...done, amount_received: 100 }), p({ total_cost: 100 })];
+    expect(duesOnCompleted(list)).toEqual([list[1], list[0]]);
   });
 });
 
@@ -73,19 +68,9 @@ describe("cost order", () => {
   });
 });
 
-describe("schedule", () => {
-  const vs = [{ id: "v", name: "Any" }, { id: "t", name: "Training & Capacity Building" }];
-  const half = { start_date: "2026-09-03", end_date: "2027-01-01" }; // 60 of 120 days used on 2 Nov
-  it("measures time used and leaves out projects without usable dates", () => {
-    expect(timeUsed(p(half), today)).toBe(50);
-    expect(timeUsed(p({ start_date: "2026-12-01", end_date: "2027-01-01" }), today)).toBe(0);
-    expect(timeUsed(p({ end_date: "2027-01-01" }), today)).toBeNull();
-  });
-  it("puts each ongoing project in one group", () => {
-    const s = schedule([
-      p({ end_date: "2026-11-01" }), p({ ...half, physical_progress: 30 }), p({ ...half, physical_progress: 31 }), p({}),
-      p({ ...half, vertical_id: "t", physical_progress_not_applicable: true }), p({ ...half, status: "Completed" }),
-    ], vs, today);
-    expect([s.overdue, s.behind, s.onTrack, s.unknown].map((x) => x.length)).toEqual([1, 1, 1, 2]);
+describe("furthest along", () => {
+  it("ranks ongoing work by progress, then cost, leaving out work not begun or not measured", () => {
+    const list = [p({ physical_progress: 40 }), p({ physical_progress: 70 }), p({ physical_progress: 40, total_cost: 5 }), p({}), p({ physical_progress: 90, physical_progress_not_applicable: true }), p({ physical_progress: 100, status: "Completed" })];
+    expect(furthestAlong(list, [{ id: "v", name: "Training & Capacity Building" }])).toEqual([list[1], list[2], list[0]]);
   });
 });

@@ -1,8 +1,8 @@
 // The headline figures at the top of the dashboard and of each vertical's page.
-import { Banknote, CalendarClock, FolderKanban, Gauge, IndianRupee, Users, Wallet, type LucideIcon } from "lucide-react";
+import { Banknote, CircleCheckBig, FolderKanban, Gauge, IndianRupee, Users, Wallet, type LucideIcon } from "lucide-react";
 import { inr, inrCompact, pct, totals, yetToReceive, type Project, type Vertical } from "@/lib/data";
 import type { ProjectView } from "@/lib/drill";
-import { attention as findAttention, averageProgress, byFinancialYear } from "@/lib/insights";
+import { averageProgress, byFinancialYear, duesOnCompleted } from "@/lib/insights";
 import { CountUp, Ring } from "./charts";
 import { Drill } from "./drill";
 
@@ -43,9 +43,11 @@ function Slim({ icon: Icon, tone, label, value, sub, view, on }: { icon: LucideI
 
 export function Headline({ projects, verticals, base = {} }: { projects: Project[]; verticals: Vertical[]; base?: ProjectView }) {
   const t = totals(projects);
-  const attention = findAttention(projects);
+  const completed = projects.filter((p) => p.status === "Completed");
+  const delivered = completed.reduce((a, p) => a + Number(p.total_cost), 0);
+  const dues = duesOnCompleted(projects);
   const progress = averageProgress(projects, verticals);
-  const owed = attention.duesOnCompleted.reduce((a, p) => a + yetToReceive(p), 0);
+  const owed = dues.reduce((a, p) => a + yetToReceive(p), 0);
   const years = byFinancialYear(projects).filter((y) => y.participants > 0);
   const trained = projects.reduce((a, p) => a + (p.participants ?? 0), 0);
   const most = Math.max(...years.map((y) => y.participants), 1);
@@ -79,8 +81,8 @@ export function Headline({ projects, verticals, base = {} }: { projects: Project
         </Tile>
       </div>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <Slim icon={CalendarClock} tone="bg-alert/10 text-alert" label="Past the due date" value={String(attention.overdue.length)} sub={`${attention.dueSoon.length} more due in 90 days`} view={{ ...base, show: "overdue" }} on={attention.overdue.length > 0} />
-        <Slim icon={Banknote} tone="bg-brand/10 text-brand" label="Due on completed work" value={inrCompact(owed)} sub={`from ${many(attention.duesOnCompleted.length)}`} view={{ ...base, show: "payment-due" }} on={owed > 0} />
+        <Slim icon={CircleCheckBig} tone="bg-completed/10 text-completed" label="Completed work" value={inrCompact(delivered)} sub={`${many(completed.length)} delivered`} view={{ ...base, status: "Completed" }} on={completed.length > 0} />
+        <Slim icon={Banknote} tone="bg-brand/10 text-brand" label="Due on completed work" value={inrCompact(owed)} sub={`from ${many(dues.length)}`} view={{ ...base, show: "payment-due" }} on={owed > 0} />
         <Slim icon={Wallet} tone="bg-spent/10 text-spent" label="Expenditure" value={inrCompact(t.expenditure)} sub={t.cost ? `${t.expenditure > 0 && pct(t.expenditure, t.cost) === 0 ? "<1" : pct(t.expenditure, t.cost)}% of total cost` : "recorded so far"} view={{ ...base, show: "spent" }} on={t.expenditure > 0} />
       </div>
     </div>

@@ -6,13 +6,13 @@ import { Headline } from "@/components/headline";
 import { YearOnYear } from "@/components/analytics";
 import { CostByVertical } from "@/components/dashboard-charts";
 import { FilterBar } from "@/components/dashboard-filters";
-import { ClientsPanel, DeadlinesPanel, Panel, PaymentPanel, RecentActivity, SchedulePanel, SizePanel, TopProjects, TrendChart, VendorsPanel } from "@/components/insights";
+import { ClientsPanel, CompletedPanel, Panel, PaymentPanel, ProgressPanel, RecentActivity, SizePanel, TopProjects, TrendChart, VendorsPanel } from "@/components/insights";
 import { RoomToday } from "@/components/room-today";
 import { VerticalPerformance } from "@/components/vertical-performance";
 import { Button } from "@/components/ui/button";
 import { projectsQuery, verticalsQuery } from "@/lib/data";
 import { applyFilters, parseFilters, period, periodLabel, type DashboardFilters } from "@/lib/filters";
-import { attention as findAttention, distinctClients, financialYears } from "@/lib/insights";
+import { distinctClients, financialYears } from "@/lib/insights";
 
 export const Route = createFileRoute("/app/dashboard")({
   head: () => ({ meta: [{ title: "Dashboard · Program Monitoring Center" }] }),
@@ -36,7 +36,6 @@ function Dashboard() {
   const statusCounts = useMemo(() => applyFilters(all, filters, { ignoreStatus: true }), [all, filters]);
   const years = useMemo(() => financialYears(all), [all]);
   const clients = useMemo(() => distinctClients(all), [all]);
-  const attention = useMemo(() => findAttention(projects), [projects]);
   const severalVerticals = new Set(projects.filter((p) => Number(p.total_cost) > 0).map((p) => p.vertical_id)).size > 1;
   const range = period(filters);
   const shownVerticals = filters.v ? verticals.filter((v) => v.id === filters.v) : verticals;
@@ -75,12 +74,10 @@ function Dashboard() {
         <PaymentPanel projects={projects} verticals={verticals} base={filters} />
       </div>
 
-      {projects.some((p) => p.status === "Ongoing") && (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <SchedulePanel projects={projects} verticals={verticals} base={filters} />
-          <DeadlinesPanel projects={projects} verticals={verticals} attention={attention} base={filters} />
-        </div>
-      )}
+      <div className="grid grid-cols-1 gap-4 empty:hidden lg:grid-cols-2 [&>*:only-child]:col-span-full">
+        <ProgressPanel projects={projects} verticals={verticals} base={filters} />
+        <CompletedPanel projects={projects} base={filters} />
+      </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Panel title="Projects by cost" hint="Number of projects in each cost range." className="min-w-0"><SizePanel projects={projects} verticals={verticals} base={filters} /></Panel>

@@ -40,15 +40,13 @@ export function Ring({ value, color, size = 64, width = 9, track = "var(--muted)
 export type Slice = { key: string; label: string; value: number; color: string };
 
 /** A donut whose middle shows the slice under the pointer. A slice and its legend row do the same thing. */
-export function Donut({ slices, center, centerLabel, format = (n) => n.toLocaleString("en-IN"), onSelect, size = 208, counts = false }: {
+export function Donut({ slices, center, centerLabel, format = (n) => n.toLocaleString("en-IN"), onSelect, size = 208 }: {
   slices: Slice[];
   center: string;
   centerLabel: string;
   format?: (n: number) => string;
   onSelect: (key: string) => void;
   size?: number;
-  /** Write amounts in the legend instead of shares. */
-  counts?: boolean;
 }) {
   const [on, setOn] = useState<string | null>(null);
   const shown = slices.filter((s) => s.value > 0);
@@ -87,7 +85,7 @@ export function Donut({ slices, center, centerLabel, format = (n) => n.toLocaleS
             <button type="button" onClick={() => onSelect(s.key)} onMouseEnter={() => setOn(s.key)} onFocus={() => setOn(s.key)} onBlur={() => setOn(null)} className={`flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition duration-200 active:scale-[0.98] ${on === s.key ? "bg-accent" : ""} ${on && on !== s.key ? "opacity-50" : ""}`}>
               <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: s.color }} />
               <span className="min-w-0 flex-1 leading-tight">{s.label}</span>
-              <span className="font-semibold tabular-nums">{counts ? format(s.value) : share(s.value)}</span>
+              <span className="font-semibold tabular-nums">{share(s.value)}</span>
             </button>
           </li>
         ))}
