@@ -1,13 +1,13 @@
 // Year on year chart for the dashboard. Figures come from the pure functions in lib/insights.ts.
 import { useState } from "react";
-import { inCrores, inr, pct, type Project } from "@/lib/data";
+import { inCrores, inrCompact, pct, type Project } from "@/lib/data";
 import type { ProjectView } from "@/lib/drill";
 import { byFinancialYear } from "@/lib/insights";
 import { Columns } from "./columns";
-import { Panel, Toggle } from "./insights";
+import { Key, Panel, Toggle } from "./insights";
 
 const MEASURES = [["cost", "Cost"], ["projects", "Projects"], ["trained", "Trained"]] as const;
-const HINTS = { cost: "₹ Crores, by the year work began.", projects: "Projects started in each year.", trained: "People trained, by the year work began." };
+const HINTS = { cost: "₹ Crores, by the year work began.", projects: "Projects started in each year.", trained: "People trained." };
 
 /** One measure at a time, so every figure has a scale of its own. */
 export function YearOnYear({ projects, base = {}, className = "" }: { projects: Project[]; base?: ProjectView; className?: string }) {
@@ -21,7 +21,9 @@ export function YearOnYear({ projects, base = {}, className = "" }: { projects: 
       ) : (
         <>
           <Columns
+            height="h-60"
             label={`Year on year: ${HINTS[by]}`}
+            note={by === "cost" && <span className="flex gap-5"><Key color="bg-received">Received (% below)</Key><Key color="bg-due">Yet to receive</Key></span>}
             items={rows.map((r) => {
               const value = by === "cost" ? r.cost : by === "projects" ? r.projects : r.participants;
               return {
@@ -33,16 +35,10 @@ export function YearOnYear({ projects, base = {}, className = "" }: { projects: 
                 display: !value ? "—" : by === "cost" ? inCrores(value) : value.toLocaleString("en-IN"),
                 color: by === "cost" ? "var(--due)" : by === "projects" ? "var(--ongoing)" : "var(--spent)",
                 part: by === "cost" ? { value: r.received, color: "var(--received)" } : undefined,
-                title: `FY ${r.fy}: ${r.projects} started, cost ${inr(r.cost)}, received ${inr(r.received)}, ${r.participants.toLocaleString("en-IN")} trained`,
+                title: [`FY ${r.fy}: ${r.projects} started`, `cost ${inrCompact(r.cost)}`, `received ${inrCompact(r.received)}`, `${r.participants.toLocaleString("en-IN")} trained`].join(" · "),
               };
             })}
           />
-          {by === "cost" && (
-            <div className="mt-2 flex justify-center gap-4 text-[11px] text-muted-foreground">
-              <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-received" />Received (% below)</span>
-              <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-due" />Yet to receive</span>
-            </div>
-          )}
         </>
       )}
     </Panel>

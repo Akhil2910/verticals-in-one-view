@@ -132,7 +132,7 @@ function StatusChip({ label, n, active, onClick }: { label: string; n: number; a
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${active ? "border-primary bg-primary text-primary-foreground" : "bg-card text-foreground hover:border-primary/40"}`}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition duration-150 active:scale-95 ${active ? "border-primary bg-primary text-primary-foreground" : "bg-card text-foreground hover:border-brand/60 hover:bg-accent"}`}
     >
       {label}
       <span className={`tabular-nums ${active ? "text-primary-foreground/80" : "text-muted-foreground"}`}>{n}</span>

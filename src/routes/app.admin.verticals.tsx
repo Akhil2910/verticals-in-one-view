@@ -92,7 +92,7 @@ function Row({ v, projects, heads, loadingHeads, onChange }: { v: Vertical; proj
   }
 
   return (
-    <tr className="border-b last:border-b-0">
+    <tr className="row-hover border-b last:border-b-0">
       <td className="px-4 py-3">
         {editing ? (
           <form onSubmit={(e) => { e.preventDefault(); save(); }} className="flex items-center gap-1">

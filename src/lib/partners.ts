@@ -2,7 +2,7 @@
 // If the website replaces a file, update its address here; until then the name shows instead.
 const at = (path: string) => `https://nium.org.in/__l5e/assets-v1/${path}`;
 
-export type Partner = { name: string; /** Without one the name is written on the tile. */ logo?: string; /** White artwork that needs a dark tile behind it. */ dark?: boolean };
+export type Partner = { name: string; logo: string; /** White artwork that needs a dark tile behind it. */ dark?: boolean };
 
 export const PARTNERS: Partner[] = [
   { name: "NIUA, New Delhi", logo: at("c93363ed-8988-4bf1-843a-9f62f15c0af7/niua.png"), dark: true },
@@ -16,9 +16,22 @@ export const PARTNERS: Partner[] = [
   { name: "AKTC", logo: at("3265a3e5-ebe0-48dd-a0b5-1e3c8eeea010/aktc.jpg") },
   { name: "ASI", logo: at("623dcb96-c73a-478f-a243-297fd6534aa6/asi.jpg") },
   { name: "QQSUDA", logo: at("ec9c7a4e-9377-4121-a9b1-65f955d37398/qqsuda.jpg") },
-  { name: "KfW" },
-  { name: "World Bank" },
+  // Kept with the app (public/logos), as the NIUM website has none of these.
+  { name: "KfW", logo: "/logos/kfw.svg" },
+  { name: "World Bank", logo: "/logos/world-bank.svg" },
+  { name: "IIIT Hyderabad", logo: "/logos/iiit.jpg" },
+  { name: "University of Hyderabad", logo: "/logos/uoh.png" },
+  { name: "JNAFAU", logo: "/logos/jnafau.png" },
 ];
+
+/** Clients whose logo is not in the honeycomb picture below. */
+export const MORE_CLIENTS: Partner[] = [{ name: "Musi Riverfront Development Authority", logo: "/logos/musi.png" }];
+
+/** The listed logos and the uploaded ones; an upload under a listed name takes that one's place. */
+export function withUploads(listed: Partner[], uploads: Partner[]) {
+  const same = (a: Partner, b: Partner) => a.name.trim().toLowerCase() === b.name.trim().toLowerCase();
+  return [...listed.map((p) => uploads.find((u) => same(u, p)) ?? p), ...uploads.filter((u) => !listed.some((p) => same(u, p)))];
+}
 
 /**
  * The website publishes its client logos as one honeycomb picture, so each is cut out of it by

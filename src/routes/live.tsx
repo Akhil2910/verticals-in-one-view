@@ -1,11 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, ChevronLeft, ChevronRight, Maximize, Minimize } from "lucide-react";
+import { ArrowRight, Building2, ChevronLeft, ChevronRight, GraduationCap, Handshake, Layers, Maximize, Minimize, type LucideIcon } from "lucide-react";
+import { CountUp } from "@/components/charts";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { AGREEMENT_PHOTOS, EVENT_PHOTOS, type Picture } from "@/lib/live-photos";
 import { getLive, type Live, type LivePicture } from "@/lib/live.functions";
-import { CLIENTS, CLIENTS_PICTURE, PARTNERS, type Partner } from "@/lib/partners";
+import { CLIENTS, CLIENTS_PICTURE, MORE_CLIENTS, PARTNERS, withUploads, type Partner } from "@/lib/partners";
 import { verticalStyle } from "@/lib/vertical-style";
 
 // The public showcase: high-level figures only, refreshed on its own while it is on a screen.
@@ -33,69 +34,91 @@ const wrap = "mx-auto w-full max-w-[1500px] px-5 sm:px-10";
 function LivePage() {
   const { data, dataUpdatedAt, isError } = useSuspenseQuery(liveQuery);
   const logos = (list: LivePicture[]): Partner[] => list.map((p) => ({ name: p.title, logo: `/api/records/${p.id}` }));
-  // A logo uploaded under the name of a listed partner takes that partner's place.
-  const added = logos(data.partners);
-  const same = (a: Partner, b: Partner) => a.name.trim().toLowerCase() === b.name.trim().toLowerCase();
-  const partners = [...PARTNERS.map((p) => added.find((a) => same(a, p)) ?? p), ...added.filter((a) => !PARTNERS.some((p) => same(a, p)))];
+  const partners = withUploads(PARTNERS, logos(data.partners));
   const active = data.verticals.filter((v) => v.projects > 0);
-  const figures: { value: number; label: string; search?: { status: string } }[] = [
-    { value: data.projects, label: "Projects & programmes" },
-    { value: data.completed, label: "Completed", search: { status: "Completed" } },
-    { value: data.ongoing, label: "Under way now", search: { status: "Ongoing" } },
-    { value: data.participants, label: "People trained" },
-    { value: data.clients, label: "Client organisations" },
-    { value: partners.length, label: "Partners" },
+  const split = [
+    { label: "completed", status: "Completed", value: data.completed, tone: "bg-completed" },
+    { label: "under way now", status: "Ongoing", value: data.ongoing, tone: "bg-sidebar-primary" },
+  ];
+  const figures: { value: number; label: string; to: string; Icon: LucideIcon }[] = [
+    { value: data.participants, label: "People trained", to: "#pictures", Icon: GraduationCap },
+    { value: active.length, label: "Verticals at work", to: "#verticals", Icon: Layers },
+    { value: data.clients, label: "Client organisations", to: "#clients", Icon: Building2 },
+    { value: partners.length, label: "Partners", to: "#partners", Icon: Handshake },
   ];
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="bg-gradient-to-br from-sidebar via-primary to-brand text-white">
-        <div className={`${wrap} flex items-center justify-between gap-4 pt-5`}>
+      <header className="relative overflow-hidden bg-gradient-to-br from-sidebar via-primary to-brand text-white">
+        <div aria-hidden className="absolute -right-40 -top-40 h-[34rem] w-[34rem] rounded-full bg-white/5" />
+        <div aria-hidden className="absolute -bottom-56 -left-32 h-[28rem] w-[28rem] rounded-full bg-white/5" />
+        <div className={`${wrap} relative flex items-center justify-between gap-4 pt-5`}>
           <div className="rounded-lg bg-card px-3 py-1.5"><img src="/nium-logo.png" alt="National Institute of Urban Management" width={433} height={116} className="h-auto w-36 sm:w-44" /></div>
           <div className="flex items-center gap-3">
             <LiveBadge at={dataUpdatedAt} stale={isError} />
             <FullScreen />
           </div>
         </div>
-        <div className={`${wrap} pb-7 pt-6 sm:pt-7`}>
-          <h1 className="max-w-4xl text-balance font-serif text-3xl font-bold leading-tight tracking-tight sm:text-4xl">NIUM at work</h1>
-          <p className="mt-1 max-w-2xl text-white/80">The work of the National Institute of Urban Management, updated as it happens.</p>
-          <dl className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-white/20 sm:grid-cols-3 lg:grid-cols-6">
-            {figures.map((f) => (
-              <Link key={f.label} to="/app/dashboard" search={f.search ?? {}} className="group flex flex-col-reverse justify-end bg-primary px-5 py-4 outline-none transition hover:bg-sidebar-accent focus-visible:bg-sidebar-accent">
-                <dt className="mt-1 flex items-center gap-1 text-sm text-white/75 group-hover:text-white">{f.label}<ArrowRight className="h-3.5 w-3.5 opacity-0 transition group-hover:opacity-100" /></dt>
-                <dd className="font-serif text-3xl font-bold tabular-nums sm:text-4xl">{n(f.value)}</dd>
-              </Link>
-            ))}
-          </dl>
+        <div className={`${wrap} relative grid items-center gap-8 pb-28 pt-8 lg:grid-cols-2 lg:gap-14 lg:pt-10`}>
+          <div>
+            <h1 className="text-balance font-serif text-4xl font-bold leading-tight tracking-tight sm:text-5xl">NIUM at work</h1>
+            <p className="mt-3 max-w-xl text-lg text-white/80">The work of the National Institute of Urban Management, updated as it happens.</p>
+            <div className="mt-8 max-w-xl">
+              <p><span className="font-serif text-6xl font-bold leading-none"><CountUp value={data.projects} /></span><span className="ml-3 text-white/80">projects &amp; programmes</span></p>
+              <div className="mt-5 flex h-3 gap-1 overflow-hidden rounded-full">
+                {split.filter((s) => s.value > 0).map((s) => <div key={s.label} className={`grow-x ${s.tone}`} style={{ flexGrow: s.value, flexBasis: 0 }} />)}
+              </div>
+              <div className="mt-3 flex flex-wrap gap-3">
+                {split.map((s) => (
+                  <Link key={s.label} to="/app/dashboard" search={{ status: s.status }} className="group flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-1.5 text-sm transition duration-200 hover:-translate-y-0.5 hover:bg-white hover:text-primary active:scale-95">
+                    <span className={`h-2.5 w-2.5 rounded-full ${s.tone}`} /><span className="font-semibold"><CountUp value={s.value} /></span>{s.label}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          </div>
+          <Slideshow pictures={[...uploaded(data.photos), ...uploaded(data.mous), ...EVENT_PHOTOS, ...AGREEMENT_PHOTOS].slice(0, 8)} />
         </div>
       </header>
 
-      <main className="space-y-9 py-8">
+      <div className={`${wrap} relative -mt-16`}>
+        <ul className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          {figures.map(({ value, label, to, Icon }) => (
+            <li key={label}>
+              <a href={to} className="lift group flex h-full flex-col gap-3 rounded-2xl border bg-card p-4 shadow-lg outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-row sm:items-center sm:gap-4 sm:p-5">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand transition-colors duration-200 group-hover:bg-brand group-hover:text-white"><Icon className="h-6 w-6" /></span>
+                <span><span className="block font-serif text-3xl font-bold leading-none text-primary sm:text-4xl"><CountUp value={value} /></span><span className="mt-1.5 block text-sm text-muted-foreground">{label}</span></span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <main className="space-y-12 py-12">
         {active.length > 0 && (
-          <Section title="Our verticals">
+          <Section id="verticals" title="Our verticals">
             <ul className="grid gap-3 sm:grid-cols-[repeat(auto-fit,minmax(15rem,1fr))]">
               {active.map((v) => <VerticalCard key={v.id} v={v} all={data.verticals} />)}
             </ul>
           </Section>
         )}
 
-        <Section title="Our clients">
+        <Section id="clients" title="Our clients">
           <ul className={logoGrid}>
             {CLIENTS.map((c) => <ClientCard key={c.name} c={c} />)}
-            {logos(data.clientLogos).map((p) => <PartnerCard key={p.logo} p={p} />)}
+            {withUploads(MORE_CLIENTS, logos(data.clientLogos)).map((p) => <PartnerCard key={p.logo} p={p} />)}
           </ul>
         </Section>
 
-        <Section title="Our partners">
-          <ul className={logoGrid}>{partners.map((p) => <PartnerCard key={p.logo ?? p.name} p={p} />)}</ul>
+        <Section id="partners" title="Our partners">
+          <ul className={logoGrid}>{partners.map((p) => <PartnerCard key={p.name} p={p} />)}</ul>
         </Section>
 
         <Section title="MoUs and agreements">
           <Gallery pictures={[...uploaded(data.mous), ...AGREEMENT_PHOTOS]} label="MoU photos" />
         </Section>
 
-        <Section title="In pictures">
+        <Section id="pictures" title="In pictures">
           <Gallery pictures={[...uploaded(data.photos), ...EVENT_PHOTOS]} label="Event photos" />
         </Section>
       </main>
@@ -111,16 +134,44 @@ function LivePage() {
 }
 
 /** As many small tiles per row as fit, so all the logos take one or two rows. */
-const logoGrid = "grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-2.5";
-const logoTile = "flex flex-col items-center rounded-lg border bg-white px-2 py-2.5 text-center shadow-sm";
-const logoName = "my-auto pt-1.5 text-xs font-medium leading-tight";
+const logoGrid = "grid grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-3 sm:gap-4";
+const logoTile = "lift group flex flex-col items-center rounded-xl border bg-white px-3 py-4 text-center shadow-sm";
+const logoName = "my-auto pt-3 text-xs font-medium leading-tight transition-colors group-hover:text-brand";
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ id, title, children }: { id?: string; title: string; children: React.ReactNode }) {
   return (
-    <section className={wrap}>
-      <h2 className="mb-3 font-serif text-xl font-bold tracking-tight text-primary">{title}</h2>
+    <section id={id} className={`${wrap} scroll-mt-6`}>
+      <h2 className="mb-4 font-serif text-2xl font-bold tracking-tight text-primary">{title}</h2>
       {children}
     </section>
+  );
+}
+
+/** Pictures that change by themselves, holding still under the pointer. */
+function Slideshow({ pictures }: { pictures: Picture[] }) {
+  const [failed, setFailed] = useState<string[]>([]);
+  const [i, setI] = useState(0);
+  const [hold, setHold] = useState(false);
+  const list = pictures.filter((p) => !failed.includes(p.src));
+  const at = list.length ? i % list.length : 0;
+  useEffect(() => {
+    if (hold || list.length < 2 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const t = setInterval(() => setI((x) => x + 1), 5000);
+    return () => clearInterval(t);
+  }, [hold, list.length, i]);
+  if (!list.length) return null;
+  return (
+    <figure onMouseEnter={() => setHold(true)} onMouseLeave={() => setHold(false)} className="group relative aspect-[16/10] overflow-hidden rounded-2xl bg-white/10 shadow-2xl ring-1 ring-white/20">
+      {list.map((p, k) => (
+        <img key={p.src} src={p.src} alt={k === at ? p.title : ""} aria-hidden={k !== at} onError={() => setFailed((f) => [...f, p.src])} className={`absolute inset-0 h-full w-full object-cover transition duration-1000 ${k === at ? "scale-100 opacity-100" : "scale-105 opacity-0"}`} />
+      ))}
+      <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-5 pb-4 pt-14">
+        <span className="line-clamp-2 min-h-[2lh] content-end text-sm font-medium leading-snug">{list[at]!.title}</span>
+        <span className="mt-2 flex gap-1.5">
+          {list.map((p, k) => <button key={p.src} type="button" onClick={() => setI(k)} aria-label={`Picture ${k + 1}: ${p.title}`} aria-current={k === at} className={`h-1.5 rounded-full transition-all duration-300 hover:bg-white ${k === at ? "w-7 bg-white" : "w-3 bg-white/45"}`} />)}
+        </span>
+      </figcaption>
+    </figure>
   );
 }
 
@@ -158,8 +209,8 @@ function VerticalCard({ v, all }: { v: Live["verticals"][number]; all: Live["ver
   const { color, Icon } = verticalStyle(v, all);
   return (
     <li>
-      <Link to="/app/verticals/$id" params={{ id: v.id }} style={{ "--vc": color } as React.CSSProperties} className="group flex h-full items-center gap-3 rounded-xl border bg-card px-4 py-3 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[color-mix(in_oklch,var(--vc)_14%,transparent)] text-[var(--vc)]"><Icon className="h-5 w-5" /></span>
+      <Link to="/app/verticals/$id" params={{ id: v.id }} style={{ "--vc": color } as React.CSSProperties} className="lift group flex h-full items-center gap-3 rounded-2xl border bg-card p-5 shadow-sm">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[color-mix(in_oklch,var(--vc)_14%,transparent)] text-[var(--vc)] transition-colors duration-200 group-hover:bg-[var(--vc)] group-hover:text-white"><Icon className="h-5 w-5" /></span>
         <span className="min-w-0 flex-1">
           <h3 className="font-serif font-semibold leading-snug">{v.name}</h3>
           {v.completed > 0 && <p className="text-xs text-muted-foreground">{n(v.completed)} completed</p>}
@@ -195,11 +246,11 @@ function Gallery({ pictures, label }: { pictures: Picture[]; label: string }) {
       <div className="relative">
         {more.left && <button type="button" onClick={() => slide(-1)} aria-label="Earlier pictures" className={`${arrow} -left-4`}><ChevronLeft className="h-5 w-5" /></button>}
         {more.right && <button type="button" onClick={() => slide(1)} aria-label="More pictures" className={`${arrow} -right-4`}><ChevronRight className="h-5 w-5" /></button>}
-        <ul ref={row} onScroll={measure} aria-label={label} className="flex snap-x gap-3 overflow-x-auto pb-2 [scrollbar-width:thin]">
+        <ul ref={row} onScroll={measure} aria-label={label} className="flex snap-x gap-3 overflow-x-auto pb-6 pt-1 [scrollbar-width:thin]">
           {pictures.filter((p) => !failed.includes(p.src)).map((p) => (
             <li key={p.src} className="shrink-0 snap-start">
-              <button type="button" onClick={() => setOpen(p)} title={p.title} className="group block overflow-hidden rounded-lg border bg-card text-left shadow-sm transition hover:shadow-md">
-                <img src={p.src} alt="" loading="lazy" onLoad={measure} onError={() => setFailed((f) => [...f, p.src])} className="h-48 w-auto min-w-36 max-w-[80vw] bg-muted object-cover object-top transition group-hover:brightness-105" />
+              <button type="button" onClick={() => setOpen(p)} title={p.title} className="group block overflow-hidden rounded-lg border bg-card text-left lift shadow-sm">
+                <img src={p.src} alt="" loading="lazy" onLoad={measure} onError={() => setFailed((f) => [...f, p.src])} className="h-48 w-auto min-w-36 max-w-[80vw] bg-muted object-cover object-top transition duration-300 group-hover:scale-[1.04]" />
                 {/* Zero width of its own, so the caption wraps to the picture's width. */}
                 <span className="block w-0 min-w-full px-3 py-2">
                   <span className="line-clamp-2 min-h-[2lh] text-xs font-medium leading-snug">{p.title}</span>
@@ -233,7 +284,7 @@ function ClientCard({ c }: { c: (typeof CLIENTS)[number] }) {
   return (
     <li className={logoTile}>
       {!failed && (
-        <svg viewBox={`${x - 106} ${y - 90} 212 180`} className="h-14 w-full" aria-hidden>
+        <svg viewBox={`${x - 106} ${y - 90} 212 180`} className="h-16 w-full transition-transform duration-200 group-hover:scale-110" aria-hidden>
           <clipPath id={id}><polygon points={cell.map(([dx, dy]) => `${x + dx!},${y + dy!}`).join(" ")} /></clipPath>
           <image href={CLIENTS_PICTURE.src} width={CLIENTS_PICTURE.width} height={CLIENTS_PICTURE.height} clipPath={`url(#${id})`} onError={() => setFailed(true)} />
         </svg>
@@ -247,8 +298,7 @@ function PartnerCard({ p }: { p: Partner }) {
   const [failed, setFailed] = useState(false);
   return (
     <li className={logoTile}>
-      {!p.logo && <span aria-hidden className="flex h-14 w-full items-center justify-center font-serif text-lg font-bold leading-none text-primary">{p.name}</span>}
-      {p.logo && !failed && <img src={p.logo} alt="" loading="lazy" onError={() => setFailed(true)} className={`h-14 w-full object-contain ${p.dark ? "rounded bg-primary p-1" : ""}`} />}
+      {!failed && <img src={p.logo} alt="" loading="lazy" onError={() => setFailed(true)} className={`h-16 w-full object-contain transition-transform duration-200 group-hover:scale-110 ${p.dark ? "rounded bg-primary p-1" : ""}`} />}
       <span className={logoName}>{p.name}</span>
     </li>
   );

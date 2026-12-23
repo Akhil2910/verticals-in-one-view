@@ -72,9 +72,9 @@ function Records() {
               {pictures.length > 0 && (
                 <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
                   {pictures.map((r) => (
-                    <li key={r.id} className="group overflow-hidden rounded-lg border bg-muted/20">
+                    <li key={r.id} className="lift group overflow-hidden rounded-lg border bg-card">
                       <button type="button" onClick={() => setViewing(r)} className="block aspect-[4/3] w-full overflow-hidden bg-muted" aria-label={`View ${r.title}`}>
-                        <img src={`/api/records/${r.id}`} alt={r.title} loading="lazy" className="h-full w-full object-cover transition group-hover:scale-105" />
+                        <img src={`/api/records/${r.id}`} alt={r.title} loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
                       </button>
                       <Row r={r} canEdit={canEdit} onDelete={() => remove(r)} compact />
                     </li>
@@ -86,7 +86,7 @@ function Records() {
                   {files.map((r) => {
                     const { Icon, cls } = docIcon(r);
                     return (
-                      <li key={r.id} className="flex items-center gap-3 px-3">
+                      <li key={r.id} className="flex items-center gap-3 px-3 transition-colors hover:bg-accent">
                         <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${cls}`}><Icon className="h-4.5 w-4.5" /></span>
                         <Row r={r} canEdit={canEdit} onDelete={() => remove(r)} />
                       </li>

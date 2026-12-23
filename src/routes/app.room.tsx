@@ -106,7 +106,7 @@ function Room() {
                     onClick={() => setViewing(b)}
                     title={`${b.purpose} · ${fmtSlot(b.start_min, b.end_min)} · ${b.booked_by_name}`}
                     style={{ top: ((b.start_min - OPENS) / STEP) * SLOT_PX + 1, height: ((b.end_min - b.start_min) / STEP) * SLOT_PX - 3 }}
-                    className={`absolute inset-x-1 flex flex-col overflow-hidden rounded-md px-2 py-1 text-left text-xs leading-tight shadow-sm transition hover:brightness-110 ${tone(b)} ${isPast(d, b.end_min, now) ? "opacity-55" : ""}`}
+                    className={`absolute inset-x-1 flex flex-col overflow-hidden rounded-md px-2 py-1 text-left text-xs leading-tight shadow-sm transition duration-150 hover:z-10 hover:scale-[1.02] hover:shadow-md hover:brightness-110 active:scale-[0.99] ${tone(b)} ${isPast(d, b.end_min, now) ? "opacity-55" : ""}`}
                   >
                     <span className={`block font-semibold ${b.end_min - b.start_min > 60 ? "line-clamp-2" : "truncate"}`}>{b.purpose}</span>
                     {b.end_min - b.start_min > STEP && <span className="block truncate opacity-85">{fmtSlot(b.start_min, b.end_min)}</span>}

@@ -2,11 +2,11 @@ import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { ChevronDown, FileText } from "lucide-react";
-import { Stats } from "@/components/projects";
+import { Headline } from "@/components/headline";
 import { YearOnYear } from "@/components/analytics";
 import { CostByVertical } from "@/components/dashboard-charts";
 import { FilterBar } from "@/components/dashboard-filters";
-import { ClientsPanel, DeadlinesPanel, InsightStrip, Panel, PaymentPanel, RecentActivity, SchedulePanel, SizePanel, TopProjects, TrendChart, VendorsPanel } from "@/components/insights";
+import { ClientsPanel, DeadlinesPanel, Panel, PaymentPanel, RecentActivity, SchedulePanel, SizePanel, TopProjects, TrendChart, VendorsPanel } from "@/components/insights";
 import { RoomToday } from "@/components/room-today";
 import { VerticalPerformance } from "@/components/vertical-performance";
 import { Button } from "@/components/ui/button";
@@ -45,7 +45,7 @@ function Dashboard() {
   const label = periodLabel(filters);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
           <h1 className="text-2xl font-bold leading-tight">Institute overview</h1>
@@ -61,33 +61,30 @@ function Dashboard() {
       <FilterBar filters={filters} verticals={verticals} clients={clients} years={years} counts={statusCounts} onChange={setFilters} />
       <RoomToday quiet />
 
-      <section className="space-y-3" aria-label="Headline figures">
-        <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">
-          <Stats projects={projects} base={filters} />
-          <InsightStrip projects={projects} verticals={verticals} attention={attention} base={filters} />
-        </div>
-        <div className={`grid grid-cols-1 gap-3 md:grid-cols-2 ${severalVerticals ? "xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1.3fr)_minmax(0,0.85fr)]" : ""}`}>
-          {severalVerticals && <CostByVertical projects={projects} verticals={verticals} base={filters} />}
-          <YearOnYear projects={projects} base={filters} className={`min-w-0 ${severalVerticals ? "md:order-last md:col-span-2 xl:order-none xl:col-span-1" : ""}`} />
-          <PaymentPanel projects={projects} verticals={verticals} base={filters} />
-        </div>
-      </section>
+      <Headline projects={projects} verticals={verticals} base={filters} />
 
-      <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">
-        <VerticalPerformance projects={projects} verticals={shownVerticals} styleFrom={verticals} base={filters} />
+      <div className={`grid grid-cols-1 gap-4 ${severalVerticals ? "xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]" : ""}`}>
+        {severalVerticals && <CostByVertical projects={projects} verticals={verticals} base={filters} />}
+        <YearOnYear projects={projects} base={filters} className="min-w-0" />
+      </div>
+
+      <VerticalPerformance projects={projects} verticals={shownVerticals} styleFrom={verticals} base={filters} />
+
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         <TopProjects projects={projects} verticals={verticals} base={filters} />
+        <PaymentPanel projects={projects} verticals={verticals} base={filters} />
       </div>
 
       {projects.some((p) => p.status === "Ongoing") && (
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <SchedulePanel projects={projects} verticals={verticals} base={filters} />
           <DeadlinesPanel projects={projects} verticals={verticals} attention={attention} base={filters} />
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-        <Panel title="Projects by cost" hint="Number of projects in each cost range."><SizePanel projects={projects} verticals={verticals} base={filters} /></Panel>
-        <Panel title="Top clients" hint="By total project cost."><ClientsPanel projects={projects} base={filters} /></Panel>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Panel title="Projects by cost" hint="Number of projects in each cost range." className="min-w-0"><SizePanel projects={projects} verticals={verticals} base={filters} /></Panel>
+        <Panel title="Top clients" className="min-w-0"><ClientsPanel projects={projects} base={filters} /></Panel>
       </div>
 
       {/* Supporting detail stays out of the way until someone asks for it. */}

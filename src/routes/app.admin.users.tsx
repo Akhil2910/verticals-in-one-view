@@ -106,7 +106,7 @@ function UserRow({ u, verticals, onChange }: { u: U; verticals: Vertical[]; onCh
     }
   }
   return (
-    <tr className="border-t">
+    <tr className="row-hover border-t">
       <td className="px-3 py-2"><Input value={name} onChange={(e) => setName(e.target.value)} /></td>
       <td className="px-3 py-2">{u.email}</td>
       <td className="px-3 py-2"><select className={sel} value={role} onChange={(e) => setRole(e.target.value as Role)}>{ROLES.map((r) => <option key={r.v} value={r.v}>{r.l}</option>)}</select></td>

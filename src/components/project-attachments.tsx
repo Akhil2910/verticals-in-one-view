@@ -135,9 +135,9 @@ export function ProjectAttachments({ projectId, canEdit }: { projectId: string; 
 /** An uploaded image shown as a picture; clicking it opens the full view. */
 function ImageCard({ f, canEdit, onChange, onView }: { f: ProjectFile; canEdit: boolean; onChange: () => void; onView: () => void }) {
   return (
-    <li className="group overflow-hidden rounded-lg border bg-muted/20">
+    <li className="lift group overflow-hidden rounded-lg border bg-card">
       <button type="button" onClick={onView} className="block aspect-[4/3] w-full overflow-hidden bg-muted" aria-label={`View ${f.title}`}>
-        <img src={fileUrl(f)} alt={f.title} loading="lazy" className="h-full w-full object-cover transition group-hover:scale-105" />
+        <img src={fileUrl(f)} alt={f.title} loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
       </button>
       <FileMeta f={f} canEdit={canEdit} onChange={onChange} compact />
     </li>

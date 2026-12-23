@@ -1,4 +1,4 @@
-import { createFileRoute, Link, Outlet, redirect, useLocation, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, redirect, useLocation, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Archive, CalendarClock, ExternalLink, LayoutDashboard, FolderKanban, MonitorPlay, Layers, List, Users, FileText, KeyRound, LogOut, Menu, Plus, X } from "lucide-react";
@@ -20,7 +20,7 @@ export const Route = createFileRoute("/app")({
 });
 
 const linkCls =
-  "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground";
+  "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-sidebar-foreground/75 transition duration-150 active:scale-[0.98] [&>svg:first-child]:transition-transform hover:[&>svg:first-child]:scale-115 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground";
 // Current page: lifted background, white text and a thin light-blue marker on the left.
 const activeCls = { className: "!bg-white/10 !text-white shadow-[inset_3px_0_0_var(--sidebar-primary)]" };
 
@@ -61,12 +61,13 @@ function AppLayout() {
   const isAdmin = me.role === "admin";
   // The vertical being looked at, if any, is already chosen in the new project form.
   const at = useLocation();
+  const loading = useRouterState({ select: (s) => s.isLoading });
   const inVertical = at.pathname.match(/^\/app\/verticals\/([^/]+)/)?.[1] ?? (at.pathname === "/app/dashboard" ? (at.search as { v?: string }).v : undefined);
   const canAdd = isAdmin || (isHead && !!me.verticalId);
   // The verticals list is the only one that grows, so it comes last and never pushes the menu out of reach.
   const nav = (
     <nav className="space-y-5" onClick={() => setOpen(false)}>
-      {canAdd && <Link to="/app/projects/new" search={{ v: inVertical }} className="flex items-center justify-center gap-2 rounded-lg bg-white px-3 py-2.5 text-sm font-semibold text-primary shadow-sm transition-colors hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"><Plus className="h-4 w-4" />Add project</Link>}
+      {canAdd && <Link to="/app/projects/new" search={{ v: inVertical }} className="flex items-center justify-center gap-2 rounded-lg bg-white px-3 py-2.5 text-sm font-semibold text-primary shadow-sm transition duration-150 hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"><Plus className="h-4 w-4" />Add project</Link>}
       <NavGroup title="Projects">
         {isHead && <Link to="/app/vertical" className={linkCls} activeProps={activeCls}><FolderKanban className="h-4 w-4" />My projects</Link>}
         {!isHead && <Link to="/app/dashboard" className={linkCls} activeProps={activeCls}><LayoutDashboard className="h-4 w-4" />Dashboard</Link>}
@@ -91,7 +92,7 @@ function AppLayout() {
               key={v.id}
               to="/app/verticals/$id"
               params={{ id: v.id }}
-              className="flex items-start gap-3 rounded-lg px-3 py-1.5 text-[13px] leading-snug text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+              className="flex items-start gap-3 rounded-lg px-3 py-1.5 text-[13px] leading-snug text-sidebar-foreground/75 transition duration-150 hover:translate-x-0.5 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground active:scale-[0.98]"
               activeProps={activeCls}
             >
               <span className="mx-1 mt-[5px] h-2 w-2 shrink-0 rounded-full ring-1 ring-white/35" style={{ background: verticalStyle(v, verticals.data).color }} />
@@ -149,6 +150,8 @@ function AppLayout() {
         <div className="text-right text-xs text-white/70">{new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</div>
       </div>
 
+      {/* A thin moving line at the top while the next page loads. */}
+      {loading && <div className="no-print fixed inset-x-0 top-0 z-50 h-0.5 overflow-hidden"><div className="h-full w-1/3 bg-sidebar-primary [animation:load-bar_900ms_linear_infinite]" /></div>}
       <main className="px-4 py-6 sm:px-8 print:p-0">
         <Outlet />
       </main>

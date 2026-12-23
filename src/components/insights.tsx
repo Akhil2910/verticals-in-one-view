@@ -1,12 +1,13 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
-import { CalendarClock, Gauge, IndianRupee, Users, type LucideIcon } from "lucide-react";
+import { ArrowRight, Info } from "lucide-react";
 import { verticalStyle } from "@/lib/vertical-style";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { fmtDate, inCrores, inr, inrCompact, pct, yetToReceive, type Project, type Vertical } from "@/lib/data";
 import { SIZE_BANDS, applyView, type ProjectView } from "@/lib/drill";
-import { averageProgress, clientKey, distinctClients, dueDate, measuredProgress, monthLabel, monthlyTrend, schedule, timeUsed, totalParticipants, type Attention } from "@/lib/insights";
+import { clientKey, distinctClients, dueDate, measuredProgress, monthLabel, monthlyTrend, schedule, timeUsed, type Attention } from "@/lib/insights";
+import { Donut, Ring } from "./charts";
 import { Columns } from "./columns";
 import { Drill } from "./drill";
 
@@ -15,35 +16,7 @@ export function Toggle<T extends string>({ options, value, onChange, label }: { 
   return (
     <div className="no-print flex rounded-md bg-muted p-0.5 text-xs" role="group" aria-label={label}>
       {options.map(([k, l]) => (
-        <button key={k} type="button" aria-pressed={value === k} onClick={() => onChange(k)} className={`rounded px-2 py-1 font-medium transition ${value === k ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>{l}</button>
-      ))}
-    </div>
-  );
-}
-
-/** Second row of headline figures: the ones the summary panel doesn't cover. */
-export function InsightStrip({ projects, verticals, attention, base = {} }: { projects: Project[]; verticals: Vertical[]; attention: Attention; base?: ProjectView }) {
-  const progress = averageProgress(projects, verticals);
-  const dueOnDone = attention.duesOnCompleted.reduce((a, p) => a + yetToReceive(p), 0);
-  const many = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
-  const trained = totalParticipants(projects);
-  const items: [string, string, string, LucideIcon, string, string, boolean][] = [
-    ["People trained", trained.toLocaleString("en-IN"), "in training programmes", Users, "bg-spent/10 text-spent", "trained", trained > 0],
-    ["Average progress", progress.percent === null ? "—" : `${progress.percent}%`, `of ${many(progress.projects, "ongoing project")}`, Gauge, "bg-ongoing/10 text-ongoing", "progress", progress.projects > 0],
-    ["Past the due date", String(attention.overdue.length), attention.dueSoon.length ? `${attention.dueSoon.length} more due in 90 days` : "none due in the next 90 days", CalendarClock, "bg-alert/10 text-[#b5481c]", "overdue", attention.overdue.length > 0],
-    ["Due on completed work", inrCompact(dueOnDone), `from ${many(attention.duesOnCompleted.length, "project")}`, IndianRupee, "bg-due/15 text-[#0b7a8e]", "payment-due", dueOnDone > 0],
-  ];
-  return (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-2">
-      {items.map(([k, v, sub, Icon, tone, show, on]) => (
-        <Drill key={k} view={{ ...base, show }} on={on} hover="hover:border-brand/50 hover:shadow-md" className="!flex items-center gap-2.5 !rounded-xl border bg-card px-3 py-2.5 shadow-sm">
-          <span className={`hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg 2xl:flex ${tone}`}><Icon className="h-4 w-4" /></span>
-          <div className="min-w-0">
-            <div className="text-xs text-muted-foreground">{k}</div>
-            <div className="whitespace-nowrap font-serif text-xl font-semibold leading-tight tabular-nums text-foreground xl:text-[17px] 2xl:text-xl">{v}</div>
-            <div className="text-[11px] leading-tight text-muted-foreground">{sub}</div>
-          </div>
-        </Drill>
+        <button key={k} type="button" aria-pressed={value === k} onClick={() => onChange(k)} className={`rounded px-2.5 py-1 font-medium transition active:scale-95 ${value === k ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>{l}</button>
       ))}
     </div>
   );
@@ -99,49 +72,47 @@ export function TopProjects({ projects, verticals, base = {}, n = 7 }: { project
   const [by, setBy] = useState<"cost" | "due">("cost");
   const amount = (p: Project) => (by === "cost" ? Number(p.total_cost) : yetToReceive(p));
   const all = projects.filter((p) => amount(p) > 0).sort((a, b) => amount(b) - amount(a));
+  const max = all[0] ? amount(all[0]) : 1;
   const sum = (ps: Project[]) => ps.reduce((a, p) => a + amount(p), 0);
   const vName = (id: string) => verticals.find((v) => v.id === id)?.name ?? "—";
   return (
-    <section className="rounded-xl border bg-card p-3 shadow-sm">
-      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 px-1">
-        <h3 className="font-serif text-base font-semibold">Largest projects</h3>
-        <Toggle options={[["cost", "By cost"], ["due", "Yet to receive"]] as const} value={by} onChange={setBy} label="Rank by" />
-      </div>
+    <Panel title="Largest projects" hint={all.length > 5 ? `₹ Crores. The top 5 hold ${pct(sum(all.slice(0, 5)), sum(all))}%.` : "₹ Crores."} className="min-w-0" action={<Toggle options={[["cost", "By cost"], ["due", "Yet to receive"]] as const} value={by} onChange={setBy} label="Rank by" />}>
       {all.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">{by === "cost" ? "No project costs recorded in this view." : "Nothing is waiting to be received."}</p>}
-      <ol>
+      <ol key={by} className="space-y-1">
         {all.slice(0, n).map((p) => (
           <li key={p.id}>
-            <Link to="/app/projects/$id" params={{ id: p.id }} title={p.name} className="block rounded-lg px-1 py-1 transition-colors hover:bg-muted/50">
+            <Link to="/app/projects/$id" params={{ id: p.id }} title={`${p.name} · ${vName(p.vertical_id)} · ${pct(Number(p.amount_received), Number(p.total_cost))}% received`} className="group block rounded-lg px-2 py-1.5 transition duration-200 hover:bg-accent active:scale-[0.99]">
               <div className="flex items-baseline gap-3 text-sm">
-                <span className="min-w-0 flex-1 truncate font-medium">{p.name}</span>
-                <span className="shrink-0 font-semibold tabular-nums" title={inr(amount(p))}>{inrCompact(amount(p))}</span>
+                <span className="min-w-0 flex-1 truncate group-hover:text-primary">{p.name}</span>
+                <span className="shrink-0 font-semibold tabular-nums">{inCrores(amount(p))}</span>
               </div>
-              <div className="flex justify-between gap-3 text-[11px] leading-tight text-muted-foreground">
-                <span className="truncate">{vName(p.vertical_id)}</span><span className="shrink-0">{pct(Number(p.amount_received), Number(p.total_cost))}% received</span>
+              <div className="grow-x mt-1.5 flex h-2 overflow-hidden rounded-full bg-due" style={{ width: `${Math.max(2, (amount(p) / max) * 100)}%` }}>
+                {by === "cost" && <div className="bg-received" style={{ width: `${Math.min(100, pct(Number(p.amount_received), Number(p.total_cost)))}%` }} />}
               </div>
             </Link>
           </li>
         ))}
       </ol>
-      {all.length > 5 && (
-        <div className="mt-1.5 border-t px-1 pt-2 text-xs">
-          <div className="mb-1 flex justify-between gap-2"><span className="text-muted-foreground">Share of the 5 largest</span><span className="font-semibold tabular-nums">{pct(sum(all.slice(0, 5)), sum(all))}%</span></div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-brand" style={{ width: `${pct(sum(all.slice(0, 5)), sum(all))}%` }} /></div>
-        </div>
-      )}
-      {all.length > n && <Drill view={{ ...base, show: by === "cost" ? "costed" : "due" }} hover="hover:underline" className="mt-1 px-1 text-xs font-medium text-brand">See all {all.length} projects</Drill>}
-    </section>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 px-2 text-xs text-muted-foreground">
+        <span className="flex gap-4">{by === "cost" && <Key color="bg-received">Received</Key>}<Key color="bg-due">Yet to receive</Key></span>
+        {all.length > n && <SeeAll view={{ ...base, show: by === "cost" ? "costed" : "due" }} n={all.length} />}
+      </div>
+    </Panel>
   );
 }
+
+export const Key = ({ color, children }: { color: string; children: React.ReactNode }) => <span className="flex items-center gap-1.5"><span className={`h-2 w-2 rounded-full ${color}`} />{children}</span>;
+
+const SeeAll = ({ view, n }: { view: ProjectView; n: number }) => <Drill view={view} hover="hover:underline" className="group !inline-flex items-center gap-1 text-xs font-medium text-brand">See all {n}<ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" /></Drill>;
 
 export function RecentActivity({ projects, verticals, n = 6 }: { projects: Project[]; verticals: Vertical[]; n?: number }) {
   const recent = [...projects].sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, n);
   const vName = (id: string) => verticals.find((v) => v.id === id)?.name ?? "—";
   if (recent.length === 0) return <p className="py-8 text-center text-sm text-muted-foreground">No activity in this view.</p>;
   return (
-    <ul className="space-y-3">
+    <ul className="space-y-1">
       {recent.map((p) => (
-        <li key={p.id} className="flex gap-3">
+        <li key={p.id} className="-mx-2 flex gap-3 rounded-lg px-2 py-1 transition-colors hover:bg-accent">
           <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: verticalStyle({ id: p.vertical_id, name: vName(p.vertical_id) }, verticals).color }} />
           <div className="min-w-0 text-sm">
             <Link to="/app/projects/$id" params={{ id: p.id }} className="block truncate font-medium hover:text-primary hover:underline">{p.name}</Link>
@@ -164,12 +135,20 @@ function ago(isoTime: string) {
   return fmtDate(isoTime);
 }
 
-export function Panel({ id, title, hint, action, className = "", children }: { id?: string; title: string; hint?: string; action?: React.ReactNode; className?: string; children: React.ReactNode }) {
+export function Panel({ id, title, hint, info, action, className = "", children }: { id?: string; title: string; hint?: string; /** Explanation behind a small “i”. */ info?: string; action?: React.ReactNode; className?: string; children: React.ReactNode }) {
   return (
-    <section id={id} className={`scroll-mt-32 rounded-xl border bg-card p-4 shadow-sm ${className}`}>
-      <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+    <section id={id} className={`scroll-mt-32 rounded-2xl border bg-card p-5 shadow-sm transition-shadow duration-200 hover:shadow-md ${className}`}>
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h3 className="font-serif text-base font-semibold">{title}</h3>
+          <h3 className="flex items-center gap-1.5 font-serif text-lg font-semibold leading-snug">
+            {title}
+            {info && (
+              <span tabIndex={0} className="no-print group relative inline-flex font-sans text-muted-foreground outline-none hover:text-brand focus:text-brand" aria-label={info}>
+                <Info className="h-4 w-4" />
+                <span role="tooltip" className="pointer-events-none absolute -right-2 top-6 z-20 hidden w-60 rounded-lg sm:left-1/2 sm:right-auto sm:-translate-x-1/2 bg-primary px-3 py-2 text-xs font-normal leading-relaxed text-primary-foreground shadow-lg group-hover:block group-focus:block">{info}</span>
+              </span>
+            )}
+          </h3>
           {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
         </div>
         {action}
@@ -184,16 +163,16 @@ function RankedList({ rows, empty }: { rows: { key: string; label: string; sub: 
   if (rows.length === 0) return <p className="rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">{empty}</p>;
   const max = Math.max(...rows.map((r) => r.value), 1);
   return (
-    <ol className="space-y-1.5">
+    <ol className="space-y-1">
       {rows.map((r) => (
         <li key={r.key}>
-          <Drill view={r.view} on={r.value > 0} className="px-1 py-0.5">
+          <Drill view={r.view} on={r.value > 0} className="px-2 py-1.5 active:scale-[0.99]">
             <div className="flex items-baseline gap-2 text-sm">
               <span className="min-w-0 truncate font-medium" title={r.label}>{r.label}</span>
               <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">{r.sub}</span>
               <span className="min-w-6 shrink-0 text-right font-semibold tabular-nums">{r.display}</span>
             </div>
-            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-brand" style={{ width: r.value ? `${Math.max(3, (r.value / max) * 100)}%` : 0 }} /></div>
+            <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-muted"><div className="grow-x h-full rounded-full bg-brand" style={{ width: r.value ? `${Math.max(3, (r.value / max) * 100)}%` : 0 }} /></div>
           </Drill>
         </li>
       ))}
@@ -246,9 +225,9 @@ export function SizePanel({ projects, verticals, base = {} }: { projects: Projec
   const items = SIZE_BANDS.map((b) => {
     const ps = applyView(projects, { show: b.key }, verticals);
     const cost = ps.reduce((a, p) => a + Number(p.total_cost), 0);
-    return { key: b.key, label: b.label, sub: cost ? inrCompact(cost) : "", view: { ...base, show: b.key }, value: ps.length, display: `${ps.length}`, color: b.key === "size-0" ? "color-mix(in oklch, var(--muted-foreground) 45%, transparent)" : "var(--brand)", title: `${b.label}: ${ps.length} projects` };
+    return { key: b.key, label: b.label, sub: cost ? inrCompact(cost) : "", view: { ...base, show: b.key }, value: ps.length, display: `${ps.length}`, color: b.key === "size-0" ? "color-mix(in oklch, var(--muted-foreground) 45%, transparent)" : "var(--brand)", title: `${b.label}: ${ps.length} project${ps.length === 1 ? "" : "s"}` };
   }).filter((i) => i.value > 0 || i.key !== "size-0");
-  return <Columns items={items} height="h-40" label="Number of projects in each cost range" />;
+  return <Columns items={items} label="Number of projects in each cost range" />;
 }
 
 /** The projects with the most money still to come in. */
@@ -260,7 +239,7 @@ export function PendingPanel({ projects, verticals, base = {}, n = 5 }: { projec
       <ol className="space-y-1">
         {all.slice(0, n).map((p) => (
           <li key={p.id}>
-            <Link to="/app/projects/$id" params={{ id: p.id }} className="block rounded-lg px-1 py-1.5 transition-colors hover:bg-muted/50">
+            <Link to="/app/projects/$id" params={{ id: p.id }} className="block rounded-lg px-2 py-1.5 transition duration-200 hover:bg-accent active:scale-[0.99]">
               <div className="flex items-baseline gap-3 text-sm">
                 <span className="line-clamp-2 min-w-0 flex-1 font-medium">{p.name}</span>
                 <span className="shrink-0 font-semibold tabular-nums" title={inr(yetToReceive(p))}>{inrCompact(yetToReceive(p))}</span>
@@ -281,61 +260,50 @@ export function PaymentPanel({ projects, verticals, base = {} }: { projects: Pro
   const items = groups.map(([show, label, color]) => {
     const ps = applyView(projects, { show }, verticals);
     const cost = ps.reduce((a, p) => a + Number(p.total_cost), 0);
-    return { key: show, label, sub: `${ps.length} project${ps.length === 1 ? "" : "s"}`, view: { ...base, show }, value: cost, display: cost ? inCrores(cost) : "—", color, title: `${label}: ${inrCompact(cost)}` };
+    return { key: show, label, sub: `${ps.length} project${ps.length === 1 ? "" : "s"}`, view: { ...base, show }, value: cost, display: cost ? inCrores(cost) : "—", color, title: `${label}: ${inrCompact(cost)}, ${ps.length} project${ps.length === 1 ? "" : "s"}` };
   });
   return (
-    <Panel title="Has the money come in?" hint="Project cost, ₹ Crores." className="min-w-0">
-      {items.some((i) => i.value > 0) ? <Columns items={items} label="Project cost by payment received" /> : <p className="py-8 text-center text-sm text-muted-foreground">No project costs recorded in this view.</p>}
+    <Panel title="Has the money come in?" hint="₹ Crores of project cost." className="min-w-0">
+      {items.some((i) => i.value > 0) ? <Columns items={items} height="h-64" label="Project cost by payment received" /> : <p className="py-8 text-center text-sm text-muted-foreground">No project costs recorded in this view.</p>}
     </Panel>
   );
 }
 
 /** Whether ongoing work keeps pace with its dates: four groups, and the costliest projects running late. */
 export function SchedulePanel({ projects, verticals, base = {}, n = 4 }: { projects: Project[]; verticals: Vertical[]; base?: ProjectView; n?: number }) {
+  const navigate = useNavigate();
   const s = schedule(projects, verticals);
-  const groups = [
-    ["Past due date", s.overdue.length, "bg-alert", "overdue"],
-    ["Behind", s.behind.length, "bg-alert/45", "behind"],
-    ["On schedule", s.onTrack.length, "bg-ongoing", "on-track"],
-    ["Not known", s.unknown.length, "bg-muted-foreground/35", "no-schedule"],
-  ] as const;
+  const slices = [
+    { key: "overdue", label: "Past due date", value: s.overdue.length, color: "var(--alert)" },
+    { key: "behind", label: "Behind", value: s.behind.length, color: "color-mix(in oklch, var(--alert) 50%, white)" },
+    { key: "on-track", label: "On schedule", value: s.onTrack.length, color: "var(--ongoing)" },
+    { key: "no-schedule", label: "Not known", value: s.unknown.length, color: "#c3cad5" },
+  ];
   const late = [...s.overdue, ...s.behind].sort((a, b) => Number(b.total_cost) - Number(a.total_cost));
   return (
-    <Panel title="Is ongoing work on schedule?" hint="Behind: time used is 20 points or more ahead of work done. Not known: dates or progress missing." className="min-w-0">
-      <div className="flex h-2 gap-0.5 overflow-hidden rounded-full">
-        {groups.filter(([, c]) => c > 0).map(([k, c, tone]) => <div key={k} className={tone} style={{ flexGrow: c, flexBasis: 0 }} />)}
-      </div>
-      <div className="mt-2 grid grid-cols-2 gap-1 sm:grid-cols-4">
-        {groups.map(([k, c, tone, show]) => (
-          <Drill key={k} view={{ ...base, show }} on={c > 0} className="px-1 py-0.5">
-            <div className="flex items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground"><span className={`h-2 w-2 rounded-full ${tone}`} />{k}</div>
-            <div className="text-lg font-semibold leading-tight tabular-nums">{c}</div>
-          </Drill>
-        ))}
-      </div>
+    <Panel title="Is ongoing work on schedule?" info="Behind: the time used is 20 points or more ahead of the work done. Not known: dates are missing, or progress does not apply." className="min-w-0">
+      <Donut counts size={168} slices={slices} center={String(slices.reduce((a, x) => a + x.value, 0))} centerLabel="ongoing" onSelect={(show) => navigate({ to: "/app/projects", search: { ...base, show } })} />
       {late.length > 0 && (
-        <div className="mt-2 border-t pt-2">
-          <div className="flex justify-between gap-3 px-1 text-[11px] text-muted-foreground"><span>Costliest running late</span><span className="flex gap-3"><span className="flex items-center gap-1"><span className="h-1.5 w-3 rounded-full bg-ongoing" />Work done</span><span className="flex items-center gap-1"><span className="h-3 w-0.5 bg-alert" />Time used</span></span></div>
+        <div className="mt-5 border-t pt-4">
+          <div className="mb-1 flex flex-wrap justify-between gap-3 px-2 text-xs text-muted-foreground"><span>Costliest running late</span><span className="flex gap-4"><Key color="bg-ongoing">Work done</Key><span className="flex items-center gap-1.5"><span className="h-3 w-0.5 bg-alert" />Time used</span></span></div>
           <ul>
             {late.slice(0, n).map((p) => {
               const used = timeUsed(p);
+              const done = Number(p.physical_progress);
               return (
                 <li key={p.id}>
-                  <Link to="/app/projects/$id" params={{ id: p.id }} title={p.name} className="block rounded-lg px-1 py-1 transition-colors hover:bg-muted/50">
-                    <div className="flex items-baseline gap-3 text-sm">
-                      <span className="min-w-0 flex-1 truncate font-medium">{p.name}</span>
-                      <span className="shrink-0 text-[11px] text-muted-foreground"><span className="font-semibold text-foreground">{Number(p.physical_progress)}%</span> done{used !== null && ` · ${used}% of time`}</span>
-                    </div>
-                    <div className="relative my-1 h-1.5 rounded-full bg-muted">
-                      <div className="h-full rounded-full bg-ongoing" style={{ width: `${Number(p.physical_progress)}%` }} />
-                      {used !== null && <div className="absolute -inset-y-0.5 w-0.5 bg-alert" style={{ left: `min(${used}%, calc(100% - 2px))` }} />}
+                  <Link to="/app/projects/$id" params={{ id: p.id }} title={`${p.name}: ${done}% of the work done${used === null ? "" : `, ${used}% of the time used`}`} className="block rounded-lg px-2 py-1.5 transition duration-200 hover:bg-accent active:scale-[0.99]">
+                    <div className="flex items-baseline gap-3 text-sm"><span className="min-w-0 flex-1 truncate">{p.name}</span><span className="font-semibold tabular-nums">{done}%</span></div>
+                    <div className="relative mb-1 mt-1.5 h-2 rounded-full bg-muted">
+                      <div className="grow-x h-full rounded-full bg-ongoing" style={{ width: `${done}%` }} />
+                      {used !== null && <div className="absolute -inset-y-1 w-0.5 bg-alert" style={{ left: `min(${used}%, calc(100% - 2px))` }} />}
                     </div>
                   </Link>
                 </li>
               );
             })}
           </ul>
-          {late.length > n && <Drill view={{ ...base, show: "late" }} hover="hover:underline" className="mt-1 px-1 text-xs font-medium text-brand">See all {late.length} projects</Drill>}
+          {late.length > n && <div className="mt-2 px-2"><SeeAll view={{ ...base, show: "late" }} n={late.length} /></div>}
         </div>
       )}
     </Panel>
@@ -343,36 +311,35 @@ export function SchedulePanel({ projects, verticals, base = {}, n = 4 }: { proje
 }
 
 /** Ongoing projects due in the next 90 days, soonest first, with how far along they are. */
-export function DeadlinesPanel({ projects, verticals, attention, base = {}, n = 6 }: { projects: Project[]; verticals: Vertical[]; attention: Attention; base?: ProjectView; n?: number }) {
+export function DeadlinesPanel({ projects, verticals, attention, base = {}, n = 7 }: { projects: Project[]; verticals: Vertical[]; attention: Attention; base?: ProjectView; n?: number }) {
   const measured = new Set(measuredProgress(projects, verticals));
   const list = attention.dueSoon;
   // Whole days from today's date to the due date, both taken as UTC midnights.
   const today = Date.parse(new Date().toISOString().slice(0, 10));
   const daysLeft = (p: Project) => Math.round((Date.parse(dueDate(p)!) - today) / 86_400_000);
-  const inDays = (d: number) => (d === 0 ? "today" : d === 1 ? "tomorrow" : `in ${d} days`);
+  const inDays = (d: number) => (d === 0 ? "Today" : d === 1 ? "Tomorrow" : `In ${d} days`);
+  const part = (p: Project, o: Intl.DateTimeFormatOptions) => new Date(`${dueDate(p)}T00:00:00`).toLocaleDateString("en-IN", o);
   return (
-    <Panel title="Finishing in the next 90 days" hint="Ongoing projects, soonest first." className="min-w-0">
+    <Panel title="Finishing in the next 90 days" className="min-w-0">
       {list.length === 0 ? (
         <p className="py-6 text-center text-sm text-muted-foreground">No ongoing project is due in the next 90 days.</p>
       ) : (
-        <ul>
+        <ul className="space-y-1">
           {list.slice(0, n).map((p) => (
             <li key={p.id}>
-              <Link to="/app/projects/$id" params={{ id: p.id }} title={p.name} className="block rounded-lg px-1 py-1 transition-colors hover:bg-muted/50">
-                <div className="flex items-baseline gap-3 text-sm">
-                  <span className="min-w-0 flex-1 truncate font-medium">{p.name}</span>
-                  <span className="shrink-0 font-semibold tabular-nums">{fmtDate(dueDate(p))}</span>
-                </div>
-                <div className="flex justify-between gap-3 text-[11px] leading-tight text-muted-foreground">
-                  <span className="truncate">{verticals.find((v) => v.id === p.vertical_id)?.name ?? "—"}{measured.has(p) && ` · ${Number(p.physical_progress)}% done`}</span>
-                  <span className="shrink-0">{inDays(daysLeft(p))}</span>
-                </div>
+              <Link to="/app/projects/$id" params={{ id: p.id }} title={`${p.name} · due ${fmtDate(dueDate(p))}`} className="group flex items-center gap-3 rounded-xl p-2 transition duration-200 hover:bg-accent active:scale-[0.99]">
+                <span className="w-12 shrink-0 overflow-hidden rounded-lg border bg-card text-center transition-colors group-hover:border-brand/50">
+                  <span className="block bg-brand/10 text-[10px] font-semibold uppercase leading-4 text-brand">{part(p, { month: "short" })}</span>
+                  <span className="block font-serif text-lg font-semibold leading-6 tabular-nums">{part(p, { day: "numeric" })}</span>
+                </span>
+                <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{p.name}</span><span className="block text-xs text-muted-foreground">{inDays(daysLeft(p))}</span></span>
+                {measured.has(p) && <Ring value={Number(p.physical_progress)} color="var(--ongoing)" size={42} width={10}><span className="text-[10px]">{Number(p.physical_progress)}%</span></Ring>}
               </Link>
             </li>
           ))}
         </ul>
       )}
-      {list.length > n && <Drill view={{ ...base, show: "due-soon" }} hover="hover:underline" className="mt-1 px-1 text-xs font-medium text-brand">See all {list.length} projects</Drill>}
+      {list.length > n && <div className="mt-2 px-2"><SeeAll view={{ ...base, show: "due-soon" }} n={list.length} /></div>}
     </Panel>
   );
 }

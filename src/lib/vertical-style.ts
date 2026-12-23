@@ -13,22 +13,19 @@ import {
 } from "lucide-react";
 import type { Vertical } from "./types";
 
-// 10 categorical colours without yellow or pink (dataviz reference hues plus teal and indigo),
-// in an order checked with the dataviz skill's validate_palette.js: adjacent slots stay
-// distinguishable under the common colour-vision deficiencies, and slots 2, 5 and 7 (Heritage,
-// Training, Urban Informatics, the verticals that share charts most) also pass as a trio.
+// 10 colours without yellow or pink, in one soft, cool family with coral and brick as accents.
+// Every chart using them also names each part, so colour is never the only way to tell them apart.
 export const VERTICAL_COLORS = [
-  "#2a78d6", // blue
-  "#eb6834", // orange
-  "#6250d6", // violet
-  "#1baf7a", // aqua
-  "#3b4cc0", // indigo
-  "#008300", // green
-  "#0e9fb8", // teal
-  "#e34948", // red
-  // Dark tones for the 9th and 10th vertical, 10+ (OKLab ΔE×100) from all eight above, also when colour-blind.
-  "#7a3b2e", // brown
-  "#334155", // slate
+  "#5b9be0", // sky
+  "#e8795a", // coral
+  "#4a63c8", // indigo
+  "#2fa884", // sea green
+  "#8a72dc", // lavender
+  "#2e6b4f", // forest
+  "#138a9e", // teal
+  "#c2473d", // brick
+  "#1f4e8c", // NIUM blue
+  "#64748b", // slate
 ];
 
 const ICONS: [RegExp, LucideIcon][] = [

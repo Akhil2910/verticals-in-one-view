@@ -1,9 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, FolderKanban, IndianRupee, Search, type LucideIcon } from "lucide-react";
-import { Drill } from "./drill";
-import type { ProjectView } from "@/lib/drill";
-import { fmtDate, inCrores, inr, inrCompact, pct, searchText, totalHours, totals, yetToReceive, progressNotApplicable, type Project, type Vertical } from "@/lib/data";
+import { ArrowDown, ArrowUp, ArrowUpDown, Search, type LucideIcon } from "lucide-react";
+import { fmtDate, inCrores, inr, inrCompact, pct, searchText, totalHours, yetToReceive, progressNotApplicable, type Project, type Vertical } from "@/lib/data";
 
 export const STATUSES = ["Ongoing", "Completed"] as const;
 
@@ -57,68 +55,6 @@ export function FundsBar({ received, pending, className = "h-2" }: { received: n
       <div className="bg-received" style={{ width: `${pct(received, whole)}%` }} />
       <div className="bg-due" style={{ width: `${whole ? 100 - pct(received, whole) : 0}%` }} />
     </div>
-  );
-}
-
-/** Summary panel: project counts on the left, money on the right. Each figure opens its projects, within `base`. */
-export function Stats({ projects, base = {} }: { projects: Project[]; base?: ProjectView }) {
-  const t = totals(projects);
-  const statusRows = [
-    ["Ongoing", t.ongoing],
-    ["Completed", t.completed],
-  ] as const;
-  return (
-    <section className="print-break grid overflow-hidden rounded-xl border bg-card shadow-sm lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-      <div className="border-b px-4 py-3.5 lg:border-b-0 lg:border-r">
-        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          <span className="flex h-6 w-6 items-center justify-center rounded-md bg-primary/10 text-primary"><FolderKanban className="h-3.5 w-3.5" /></span>
-          Projects &amp; programmes
-        </div>
-        <div className="mt-2 flex items-end gap-6">
-          <Drill view={base} on={t.count > 0} className="font-serif text-4xl font-semibold leading-none text-primary tabular-nums">{t.count}</Drill>
-          <dl className="grid flex-1 grid-cols-2 gap-3">
-            {statusRows.map(([label, n]) => (
-              <Drill key={label} view={{ ...base, status: label }} on={n > 0} className="-m-1.5 p-1.5">
-                <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <span className={`h-2 w-2 shrink-0 rounded-full ${STATUS_STYLE[label]!.dot}`} />
-                  {label}
-                </dt>
-                <dd className="mt-0.5 text-xl font-semibold tabular-nums">{n}</dd>
-              </Drill>
-            ))}
-          </dl>
-        </div>
-        <div className="mt-3 flex h-2 overflow-hidden rounded-full bg-muted">
-          {statusRows.map(([label, n]) => <div key={label} className={STATUS_STYLE[label]!.dot} style={{ width: `${pct(n, t.count)}%` }} />)}
-        </div>
-      </div>
-
-      <div className="px-4 py-3.5">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            <span className="flex h-6 w-6 items-center justify-center rounded-md bg-due/15 text-[#0b7a8e]"><IndianRupee className="h-3.5 w-3.5" /></span>
-            Total project cost
-          </div>
-          <div className="text-xs text-muted-foreground">{pct(t.received, t.cost)}% received</div>
-        </div>
-        <Drill view={{ ...base, show: "costed" }} on={t.cost > 0} label={`${inr(t.cost)}: see the projects`} className="mt-2 w-fit font-serif text-3xl font-semibold leading-none text-primary tabular-nums">{inrCompact(t.cost)}</Drill>
-        <FundsBar received={t.received} pending={t.pending} className="mt-3 h-2" />
-        <dl className="mt-3 grid grid-cols-3 gap-3 text-sm">
-          <Money label="Received" value={t.received} dot="bg-received" view={{ ...base, show: "received" }} />
-          <Money label="Yet to receive" value={t.pending} dot="bg-due" view={{ ...base, show: "due" }} />
-          <Money label="Expenditure" value={t.expenditure} dot="bg-spent" view={{ ...base, show: "spent" }} />
-        </dl>
-      </div>
-    </section>
-  );
-}
-
-function Money({ label, value, dot, view }: { label: string; value: number; dot: string; view: ProjectView }) {
-  return (
-    <Drill view={view} on={value > 0} label={`${inr(value)}: see the projects`} className="-m-1.5 p-1.5">
-      <dt className="flex items-center gap-1.5 text-xs text-muted-foreground"><span className={`h-2 w-2 rounded-full ${dot}`} />{label}</dt>
-      <dd className="mt-0.5 font-semibold tabular-nums">{inrCompact(value)}</dd>
-    </Drill>
   );
 }
 
@@ -232,7 +168,7 @@ export function ProjectsTable({
               <tr><td colSpan={7} className="px-4 py-10 text-center text-muted-foreground">{projects.length ? "No projects match these filters." : "No projects yet."}</td></tr>
             )}
             {rows.map((p) => (
-              <tr key={p.id} onClick={() => navigate({ to: "/app/projects/$id", params: { id: p.id } })} className="cursor-pointer border-b last:border-b-0 transition-colors hover:bg-muted/40">
+              <tr key={p.id} onClick={() => navigate({ to: "/app/projects/$id", params: { id: p.id } })} className="row-hover cursor-pointer border-b last:border-b-0 active:bg-brand/15">
                 <td className="min-w-72 max-w-md px-4 py-3">
                   <Link to="/app/projects/$id" params={{ id: p.id }} className="font-medium text-foreground hover:text-primary hover:underline">{p.name}</Link>
                   {(p.client_name || p.project_head) && (

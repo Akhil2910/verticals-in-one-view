@@ -95,17 +95,17 @@
   --success: oklch(0.55 0.13 150);
   /* Status and money colours from the validated dataviz palette (colour-blind safe as sets;
      checked with the dataviz skill's validate_palette.js). Text never uses them - only marks, dots and icons. */
-  --ongoing: #2a78d6;
-  --completed: #1baf7a;
-  --alert: #eb6834;
-  --received: #008300;
-  --due: #0e9fb8;
-  --spent: #6250d6;
+  --ongoing: #2f7fd8;
+  --completed: #2bb38a;
+  --alert: #e36f4e;
+  --received: #17906a;
+  --due: #a9cbef;
+  --spent: #7a6ad8;
   --border: #e1e6ed;
   --input: #d5dce6;
   --ring: #2a78d6;
   --chart-1: oklch(0.32 0.09 262);
-  --chart-2: #eb6834;
+  --chart-2: #e36f4e;
   --chart-3: oklch(0.55 0.13 150);
   --chart-4: oklch(0.6 0.1 230);
   --chart-5: oklch(0.55 0.2 27);
@@ -133,6 +133,37 @@
 @layer base {
   body { font-family: var(--font-sans); }
   h1, h2, h3 { font-family: var(--font-serif); }
+}
+
+/* Hover and click feedback, the same everywhere: cards rise and settle back when pressed. */
+@utility lift {
+  transition: transform 200ms ease, box-shadow 200ms ease, border-color 200ms ease;
+  &:hover, &:focus-within {
+    transform: translateY(-3px);
+    border-color: color-mix(in oklch, var(--brand) 40%, var(--border));
+    box-shadow: 0 14px 28px -12px color-mix(in oklch, var(--primary) 32%, transparent);
+  }
+  &:active { transform: translateY(0) scale(0.985); transition-duration: 60ms; }
+}
+/* Table rows that respond to the pointer: tinted, with a marker on the left. */
+@utility row-hover {
+  transition: background-color 150ms ease;
+  & > td:first-child { transition: box-shadow 150ms ease; }
+  &:hover { background-color: var(--accent); }
+  &:hover > td:first-child { box-shadow: inset 3px 0 0 var(--brand); }
+}
+@utility grow-y { transform-origin: bottom; animation: grow-y 600ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+@utility grow-x { transform-origin: left; animation: grow-x 700ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+@utility draw-ring { animation: draw-ring 900ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+@keyframes grow-y { from { transform: scaleY(0); } }
+@keyframes grow-x { from { transform: scaleX(0); } }
+@keyframes draw-ring { from { stroke-dasharray: 0 100; } }
+@keyframes load-bar { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+
+select:enabled:hover, input:enabled:hover, textarea:enabled:hover { border-color: color-mix(in oklch, var(--brand) 55%, var(--input)); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation: none !important; transition: none !important; }
 }
 
 @page {
