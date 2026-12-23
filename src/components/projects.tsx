@@ -228,7 +228,6 @@ export function ProjectDetail({ p, verticalName, heading }: { p: Project; vertic
       ["9. Total Project Cost / Sanctioned Amount", inCrores(p.total_cost, true)],
       ["10. Amount received", inCrores(p.amount_received, true)],
       ["11. Amount yet to be received", inCrores(yetToReceive(p), true)],
-      ["13. Amount receivable", inCrores(p.amount_receivable, true)],
       ["Partner vendors", p.partner_vendors?.length ? <VendorTable vendors={p.partner_vendors} /> : null],
     ]],
     ["Expenditure incurred (₹ Crores)", [

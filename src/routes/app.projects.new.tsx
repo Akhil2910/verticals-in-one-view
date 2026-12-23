@@ -29,7 +29,7 @@ function NewProject() {
   const [busy, setBusy] = useState(false);
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <PageHeader eyebrow="New record" title="New project / programme" description="Fill in the 16 points step by step. After saving, you can attach documents and photos on the project page." />
+      <PageHeader eyebrow="New record" title="New project / programme" description="Fill in the project details step by step. After saving, you can attach documents and photos on the project page." />
       <ProjectForm
         verticals={verticals}
         clients={distinctClients(all)}

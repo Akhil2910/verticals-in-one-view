@@ -156,11 +156,10 @@ export function ProjectForm({
 
         {step === 2 && (
           <div className="space-y-6">
-          <Section title="Financials (₹)" hint="Amounts in rupees. The amount yet to be received is worked out for you.">
-            <Field label="9. Total Project Cost / Sanctioned Amount"><Input {...num("total_cost")} /></Field>
+          <Section title="Financials (₹)" hint="Amounts in rupees. The amount yet to be received is the cost less the amount received, worked out for you.">
+            <Field label="9. Total Project Cost / Sanctioned Amount" full><Input {...num("total_cost")} /></Field>
             <Field label="10. Amount received"><Input {...num("amount_received")} /></Field>
             <Field label="11. Amount yet to be received"><div className="flex h-9 items-center rounded-md bg-muted px-3 text-sm">{inrExact(yetToReceive(f))}</div></Field>
-            <Field label="13. Amount receivable"><Input {...num("amount_receivable")} /></Field>
             <Field label="Partner vendors" full>
               <VendorList vendors={f.partner_vendors} onChange={(v) => set("partner_vendors", v)} />
             </Field>

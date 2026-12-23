@@ -32,7 +32,7 @@ function EditProject() {
   const { id: _i, created_at: _c, updated_at: _u, updated_by: _b, updated_by_name: _n, ...initial } = p;
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <PageHeader eyebrow="Edit project" title={p.name} description="Update the 16 points step by step. Documents and photos below are saved as soon as you upload them." />
+      <PageHeader eyebrow="Edit project" title={p.name} description="Update the project details step by step. Documents and photos below are saved as soon as you upload them." />
       {missing && (
         <p className="rounded-lg border bg-accent px-4 py-3 text-sm text-accent-foreground">
           Before you can save, this project needs {missing}. <a href="#files" className="font-medium underline">Upload below</a>
