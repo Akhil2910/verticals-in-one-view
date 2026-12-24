@@ -6,7 +6,7 @@ import { CountUp } from "@/components/charts";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { AGREEMENT_PHOTOS, EVENT_PHOTOS, type Picture } from "@/lib/live-photos";
 import { getLive, type Live, type LivePicture } from "@/lib/live.functions";
-import { CLIENTS, CLIENTS_PICTURE, MORE_CLIENTS, PARTNERS, withUploads, type Partner } from "@/lib/partners";
+import { CLIENTS, CLIENTS_PICTURE, MORE_CLIENTS, groupedPartners, withUploads, type Partner } from "@/lib/partners";
 import { verticalStyle } from "@/lib/vertical-style";
 
 // The public showcase: high-level figures only, refreshed on its own while it is on a screen.
@@ -34,7 +34,7 @@ const wrap = "mx-auto w-full max-w-[1500px] px-5 sm:px-10";
 function LivePage() {
   const { data, dataUpdatedAt, isError } = useSuspenseQuery(liveQuery);
   const logos = (list: LivePicture[]): Partner[] => list.map((p) => ({ name: p.title, logo: `/api/records/${p.id}` }));
-  const partners = withUploads(PARTNERS, logos(data.partners));
+  const partnerGroups = groupedPartners(logos(data.partners));
   const active = data.verticals.filter((v) => v.projects > 0);
   const split = [
     { label: "completed", status: "Completed", value: data.completed, tone: "bg-completed" },
@@ -44,7 +44,7 @@ function LivePage() {
     { value: data.participants, label: "People trained", to: "#pictures", Icon: GraduationCap },
     { value: active.length, label: "Verticals at work", to: "#verticals", Icon: Layers },
     { value: data.clients, label: "Client organisations", to: "#clients", Icon: Building2 },
-    { value: partners.length, label: "Partners", to: "#partners", Icon: Handshake },
+    { value: partnerGroups.reduce((sum, g) => sum + g.partners.length, 0), label: "Partners", to: "#partners", Icon: Handshake },
   ];
 
   return (
@@ -111,7 +111,15 @@ function LivePage() {
         </Section>
 
         <Section id="partners" title="Our partners">
-          <ul className={logoGrid}>{partners.map((p) => <PartnerCard key={p.name} p={p} />)}</ul>
+          {/* Groups sit side by side where they fit, so the headings add little height. */}
+          <div className="flex flex-wrap gap-x-8 gap-y-6">
+            {partnerGroups.map((g) => (
+              <div key={g.title} className="flex w-full flex-col sm:w-auto">
+                <h3 className="mb-2 text-sm font-semibold text-muted-foreground">{g.title}</h3>
+                <ul className="grid flex-1 grid-cols-3 gap-3 sm:flex sm:flex-wrap sm:*:w-28">{g.partners.map((p) => <PartnerCard key={p.name} p={p} />)}</ul>
+              </div>
+            ))}
+          </div>
         </Section>
 
         <Section title="MoUs and agreements">
