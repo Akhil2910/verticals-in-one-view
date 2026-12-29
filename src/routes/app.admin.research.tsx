@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { fmtDate, verticalsQuery, type Vertical } from "@/lib/data";
 import { DEFAULT_SCORES, SCORE_LABELS, type RaPerson, type ScoreSettings } from "@/lib/ra";
-import { addLeave, createRaLogin, deleteLeave, importPeople, raAdminQuery, savePerson, saveScores } from "@/lib/ra-admin.functions";
+import { addLeave, deleteLeave, importPeople, raAdminQuery, savePerson, saveScores } from "@/lib/ra-admin.functions";
 import { IMPORT_HEADER, readPeople, type ImportRow } from "@/lib/ra-import";
 import { downloadXlsx } from "@/lib/xlsx";
 
@@ -33,7 +33,6 @@ function Settings() {
   const { data: verticals } = useSuspenseQuery(verticalsQuery);
   const [editing, setEditing] = useState<RaPerson | "new" | null>(null);
   const [importing, setImporting] = useState(false);
-  const [adding, setAdding] = useState(false);
   const [logins, setLogins] = useState<Login[]>([]);
   return (
     <div className="space-y-5">
@@ -41,14 +40,8 @@ function Settings() {
       <Tabs defaultValue="people">
         <TabsList><TabsTrigger value="people">People</TabsTrigger><TabsTrigger value="leave">Leave &amp; holidays</TabsTrigger><TabsTrigger value="scores">Scores</TabsTrigger></TabsList>
         <TabsContent value="people" className="space-y-4 pt-3">
-          <div className="flex flex-wrap gap-2"><Button onClick={() => setAdding(true)}><KeyRound className="h-4 w-4" />Create a login</Button><Button variant="outline" onClick={() => setEditing("new")}><Plus className="h-4 w-4" />Add with full details</Button><Button variant="outline" onClick={() => setImporting(true)}><Upload className="h-4 w-4" />Load from Excel</Button></div>
+          <div className="flex flex-wrap gap-2"><Button onClick={() => setEditing("new")}><Plus className="h-4 w-4" />Add a person</Button><Button variant="outline" onClick={() => setImporting(true)}><Upload className="h-4 w-4" />Load from Excel</Button></div>
           <p className="text-sm text-muted-foreground">Reporting Officers need a login first. Make it under Manage users, with the role Reporting Officer, Vertical Head or Official.</p>
-          {data.waiting.length > 0 && (
-            <div className={card}>
-              <h2 className="border-b bg-muted/40 px-5 py-3 text-sm font-medium">Login made, details not filled in yet</h2>
-              <ul className="divide-y text-sm">{data.waiting.map((w) => <li key={w.id} className="flex flex-wrap justify-between gap-2 px-5 py-2.5"><span className="font-medium">{w.name}<span className="font-normal text-muted-foreground">{w.designation && `, ${w.designation}`}</span></span><span className="text-muted-foreground">{w.email}</span></li>)}</ul>
-            </div>
-          )}
           <div className={`${card} overflow-x-auto`}>
             <table className="w-full text-sm">
               <thead className="text-left text-[11px] uppercase tracking-wide text-muted-foreground"><tr className="border-b">{["Name", "Unit", "Reporting Officer", "Joined", "Login", ""].map((h) => <th key={h} className="px-4 py-2.5 font-semibold">{h}</th>)}</tr></thead>
@@ -72,7 +65,6 @@ function Settings() {
         <TabsContent value="scores" className="pt-3"><Scores key={data.scores[0]?.applies_from ?? "default"} current={data.scores[0]?.scores ?? DEFAULT_SCORES} since={data.scores[0]} /></TabsContent>
       </Tabs>
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}><DialogContent className="max-h-[92dvh] overflow-y-auto">{editing && <PersonForm p={editing === "new" ? null : editing} verticals={verticals} officers={data.officers} onDone={(l) => { setEditing(null); if (l) setLogins([l]); }} />}</DialogContent></Dialog>
-      <Dialog open={adding} onOpenChange={setAdding}><DialogContent>{adding && <LoginForm onDone={(l) => { setAdding(false); setLogins([l]); }} />}</DialogContent></Dialog>
       <Dialog open={importing} onOpenChange={setImporting}><DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-2xl"><Import verticals={verticals} officers={data.officers} onDone={(l) => { setImporting(false); setLogins(l); }} /></DialogContent></Dialog>
       {/* Not closed by a stray click: the passwords are never shown again. */}
       <Dialog open={!!logins.length} onOpenChange={(o) => !o && setLogins([])}><DialogContent onInteractOutside={(e) => e.preventDefault()} className="max-h-[92dvh] overflow-y-auto sm:max-w-xl"><Logins logins={logins} /></DialogContent></Dialog>
@@ -87,32 +79,6 @@ function Logins({ logins }: { logins: Login[] }) {
       <table className="w-full text-sm"><tbody>{logins.map((l) => <tr key={l.email} className="border-b"><td className="py-2 pr-3">{l.name}<div className="text-xs text-muted-foreground">{l.email}</div></td><td className="py-2 font-mono">{l.password}</td></tr>)}</tbody></table>
       <Button variant="outline" onClick={() => downloadXlsx("RA logins.xlsx", "Logins", ["Name", "Email", "Temporary password"], logins.map((l) => [l.name, l.email, l.password]))}><Download className="h-4 w-4" />Download Excel</Button>
     </div>
-  );
-}
-
-/** Name, designation and email only: the person fills in the rest at first sign-in. */
-function LoginForm({ onDone }: { onDone: (l: Login) => void }) {
-  const qc = useQueryClient();
-  const [busy, setBusy] = useState(false);
-  const [f, setF] = useState({ name: "", designation: "RA", email: "" });
-  async function save(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    try {
-      const login = await createRaLogin({ data: { ...f, designation: f.designation as "RA" | "SRA" } });
-      await qc.invalidateQueries({ queryKey: ["ra"] });
-      qc.invalidateQueries({ queryKey: ["users"] });
-      onDone(login);
-    } catch (err) { toast.error((err as Error).message); setBusy(false); }
-  }
-  return (
-    <form onSubmit={save} className="space-y-4">
-      <div><DialogTitle className="font-serif text-xl">Create a login</DialogTitle><DialogDescription className="mt-1">At first sign-in they choose their own password, then fill in their joining date and vertical.</DialogDescription></div>
-      <Labelled label="Name" required><Input required maxLength={120} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Labelled>
-      <Labelled label="Designation" required><select className={selectCls} value={f.designation} onChange={(e) => setF({ ...f, designation: e.target.value })}><option value="RA">Research Associate (RA)</option><option value="SRA">Senior Research Associate (SRA)</option></select></Labelled>
-      <Labelled label="Username or email" required hint="They sign in with this, e.g. a.kumar"><Input required autoCapitalize="none" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Labelled>
-      <div className="flex justify-end"><Button disabled={busy}>{busy && <Loader2 className="h-4 w-4 animate-spin" />}Create login</Button></div>
-    </form>
   );
 }
 
@@ -145,7 +111,7 @@ function PersonForm({ p, verticals, officers, onDone }: { p: RaPerson | null; ve
         <Labelled label="Last working day" hint="Only if the person has left"><Input type="date" min={f.joining_date} value={f.left_on} onChange={set("left_on")} /></Labelled>
         <Labelled label="ORCID number" hint="0000-0000-0000-0000"><Input maxLength={19} value={f.orcid} onChange={set("orcid")} /></Labelled>
         <Labelled label="Area of expertise"><Input maxLength={500} value={f.expertise} onChange={set("expertise")} /></Labelled>
-        {p?.email ? <p className="text-sm text-muted-foreground sm:col-span-2">Signs in as {p.email}. Reset the password under Manage users.</p> : <Labelled label="Username or email for their login" wide hint="Makes a login with a temporary password. Leave empty to add it later."><Input autoCapitalize="none" value={f.email} onChange={set("email")} /></Labelled>}
+        {p?.email ? <p className="text-sm text-muted-foreground sm:col-span-2">Signs in as {p.email}. Reset the password under Manage users.</p> : <Labelled label="Email for their login" wide hint="Makes a login with a temporary password. Leave empty to add it later."><Input type="email" value={f.email} onChange={set("email")} /></Labelled>}
       </div>
       <div className="flex justify-end"><Button disabled={busy}>{busy && <Loader2 className="h-4 w-4 animate-spin" />}Save</Button></div>
     </form>
@@ -174,7 +140,7 @@ function Import({ verticals, officers, onDone }: { verticals: Vertical[]; office
   async function load() {
     setBusy(true);
     try {
-      const r = await importPeople({ data: { rows: rows.map((r) => (r.loginOnly ? { login: { name: r.person.name, designation: r.person.designation, email: r.email! } } : { person: r.person, email: r.email })) } });
+      const r = await importPeople({ data: { rows: rows.map(({ person, email }) => ({ person, email })) } });
       toast.success(`${r.added} added, ${r.updated} updated`);
       await qc.invalidateQueries({ queryKey: ["ra"] });
       onDone(r.logins);
@@ -182,7 +148,7 @@ function Import({ verticals, officers, onDone }: { verticals: Vertical[]; office
   }
   return (
     <div className="space-y-4">
-      <div><DialogTitle className="font-serif text-xl">Load from Excel</DialogTitle><DialogDescription className="mt-1">Units must match the vertical names here, and Reporting Officers an existing login. A row with an email also makes a login. If Unit, Reporting Officer and Joining date are all empty, the person fills them in at first sign-in.</DialogDescription></div>
+      <div><DialogTitle className="font-serif text-xl">Load from Excel</DialogTitle><DialogDescription className="mt-1">Units must match the vertical names here, and Reporting Officers an existing login. A row with an email also makes a login.</DialogDescription></div>
       <Button variant="outline" size="sm" onClick={() => downloadXlsx("RA list template.xlsx", "Research Associates", IMPORT_HEADER, [["Example Name", "RA", verticals[0]?.name ?? "", officers[0]?.name ?? "", "01-07-2024", "example@nium.in", null, "Municipal finance"]])}><Download className="h-4 w-4" />Download the template</Button>
       <FileDrop file={file} onChange={choose} allowed={XLSX} formats="Excel (.xlsx)" maxMb={5} what="list" />
       {bad.length > 0 && <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm"><p className="font-medium">Correct {bad.length === 1 ? "this row" : `these ${bad.length} rows`} in Excel and choose the file again:</p><ul className="mt-1 list-disc pl-5">{bad.slice(0, 20).map((r) => <li key={r.line}>Row {r.line}{r.person.name && ` (${r.person.name})`}: {r.problems.join("; ")}</li>)}</ul></div>}

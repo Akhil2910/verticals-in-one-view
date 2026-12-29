@@ -84,8 +84,8 @@ function SignIn() {
             <p className="text-sm text-muted-foreground">Use the login given to you by the IT admin.</p>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="email">Email or username</Label>
-            <Input id="email" type="text" required autoComplete="username" autoCapitalize="none" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} />
+            <Label htmlFor="email">Email</Label>
+            <Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="pw">Password</Label>

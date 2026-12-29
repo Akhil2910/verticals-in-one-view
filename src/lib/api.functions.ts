@@ -73,14 +73,14 @@ export const getMe = createServerFn({ method: "GET" }).handler(async (): Promise
 });
 
 export const signIn = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => z.object({ /** An email, or the username of a login made without one. */ email: z.string().trim().toLowerCase().min(1).max(255), password: z.string().min(1).max(200) }).parse(d))
+  .inputValidator((d: unknown) => z.object({ email: z.string().trim().toLowerCase().email().max(255), password: z.string().min(1).max(200) }).parse(d))
   .handler(async ({ data }) => {
     const { db, verifyPassword, hashPassword, isLegacyHash, startSession, checkRateLimit, recordFailure, clearFailures } = await server();
     checkRateLimit(data.email);
     const [u] = await db()<{ id: string; password_hash: string }[]>`select id, password_hash from users where lower(email) = ${data.email}`;
     if (!u || !(await verifyPassword(data.password, u.password_hash))) {
       recordFailure(data.email);
-      throw new Error("Wrong username or password.");
+      throw new Error("Wrong email or password.");
     }
     clearFailures(data.email);
     // Passwords carried over from Supabase are re-stored in this app's own format on first use.
