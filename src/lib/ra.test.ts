@@ -198,6 +198,10 @@ describe("Excel", () => {
     const [ok, wrong] = readPeople([head, ["A. Kumar", "ra", " urban  planning", "RAO@nium.in", new Date("2024-07-01T00:00:00Z"), "A@NIUM.in"], ["B", "Clerk", "Finance", "Nobody", "31-06-2024", null], [null, null]], lookups);
     expect(ok).toMatchObject({ problems: [], email: "a@nium.in", person: { designation: "RA", vertical_id: "u", reporting_officer_id: "o", joining_date: "2024-07-01" } });
     expect(wrong!.problems).toHaveLength(4);
+    // Only a name, designation and email: a login whose owner fills in the rest.
+    const [bare, noEmail] = readPeople([head, ["D", "SRA", null, "S. Rao", null, "d@nium.in"], ["E", "RA", null, null, null, null]], lookups);
+    expect(bare).toMatchObject({ loginOnly: true, problems: [], email: "d@nium.in" });
+    expect(noEmail!.problems).toHaveLength(1);
     expect(readDate("1/7/2024")).toBe("2024-07-01");
   });
   it("writes text safely", () => {

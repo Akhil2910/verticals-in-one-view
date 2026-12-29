@@ -117,6 +117,48 @@ export const listRa = createServerFn({ method: "GET" })
 export type RaRow = Awaited<ReturnType<typeof listRa>>["rows"][number];
 export const raListQuery = (data: { month: string; quarter: string; year: string }) => queryOptions({ queryKey: ["ra", "list", data], queryFn: () => listRa({ data }) });
 
+// ---------- Own details, at first sign-in ----------
+
+/** What an RA whose login has no record yet still has to fill in; null once they have. */
+export const myDetailsToFill = createServerFn({ method: "GET" }).handler(async () => {
+  const { db, requireUser } = await server();
+  const me = await requireUser(["research_associate"]);
+  if (me.ra_id) return null;
+  const [u] = await db()<{ designation: "RA" | "SRA" | null }[]>`select ra_designation as designation from users where id = ${me.id}`;
+  return { name: me.full_name ?? me.email, designation: u?.designation ?? null };
+});
+
+/** Creates the RA's own record, once. Later changes to these details are the admin's, as targets depend on them. */
+export const fillMyDetails = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        name: need("your name", 120),
+        designation: z.enum(["RA", "SRA"]),
+        vertical_id: z.string().uuid("Choose your vertical."),
+        joining_date: date,
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { db, requireUser } = await server();
+    const me = await requireUser(["research_associate"]);
+    if (me.ra_id) throw new Error("Your details are already saved. Ask the IT admin to change them.");
+    if (data.joining_date > indiaNow().date) throw new Error("The joining date is in the future.");
+    const sql = db();
+    const [u] = await sql<{ designation: "RA" | "SRA" | null; officer: string | null }[]>`select ra_designation as designation, ra_reporting_officer_id as officer from users where id = ${me.id}`;
+    const [v] = await sql`select 1 from verticals where id = ${data.vertical_id}`;
+    if (!v) throw new Error("Choose your vertical.");
+    // The designation the admin gave the login stands, whatever is sent.
+    // The Reporting Officer is the one the admin chose with the login, if any.
+    return sql.begin(async (tx) => {
+      const [made] = await tx<{ id: string }[]>`
+        insert into ra_people ${tx({ ...data, designation: u?.designation ?? data.designation, reporting_officer_id: u?.officer ?? null, user_id: me.id })} returning id`;
+      await tx`update users set full_name = ${data.name} where id = ${me.id}`;
+      return made!;
+    });
+  });
+
 // ---------- Files ----------
 
 export const uploadRaFile = createServerFn({ method: "POST" })

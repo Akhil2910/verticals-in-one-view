@@ -2,7 +2,8 @@ import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Download } from "lucide-react";
-import { card, NoRecord, selectCls, StateTag, TargetTag, targetWord } from "@/components/ra/common";
+import { DetailsForm } from "@/components/ra/details-form";
+import { card, selectCls, StateTag, TargetTag, targetWord } from "@/components/ra/common";
 import { PageHeader } from "@/components/projects";
 import { Button } from "@/components/ui/button";
 import { fmtDate } from "@/lib/data";
@@ -20,8 +21,8 @@ export const Route = createFileRoute("/app/research/")({
 });
 
 function Page() {
-  // An RA gets this far only when their login has no record yet.
-  return Route.useRouteContext().me.role === "research_associate" ? <NoRecord /> : <Board />;
+  // An RA gets this far only until they have filled in their details.
+  return Route.useRouteContext().me.role === "research_associate" ? <DetailsForm /> : <Board />;
 }
 
 /** The six counts. Each shows flags; targets still open are given as "not yet". */
