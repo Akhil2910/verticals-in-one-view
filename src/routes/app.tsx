@@ -1,9 +1,10 @@
 import { createFileRoute, Link, Outlet, redirect, useLocation, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Archive, CalendarClock, ExternalLink, LayoutDashboard, FolderKanban, MonitorPlay, Layers, List, Users, FileText, KeyRound, LogOut, Menu, Plus, X } from "lucide-react";
+import { Archive, CalendarClock, ExternalLink, LayoutDashboard, FolderKanban, MonitorPlay, GraduationCap, Layers, List, ListTodo, CalendarCheck, FilePlus2, History, Settings2, Users, FileText, KeyRound, LogOut, Menu, Plus, X } from "lucide-react";
 import { signOut as endSession } from "@/lib/api.functions";
-import { fetchMe, projectsQuery, verticalsQuery } from "@/lib/data";
+import { fetchMe, homeFor, projectsQuery, verticalsQuery } from "@/lib/data";
+import { readsProjects } from "@/lib/types";
 import { verticalStyle } from "@/lib/vertical-style";
 const logo = "/nium-logo.png";
 
@@ -14,6 +15,8 @@ export const Route = createFileRoute("/app")({
     if (!me || !me.role) throw redirect({ to: "/", search: { next: location.href } });
     // Accounts with a temporary password must pick their own before doing anything else.
     if (me.mustChangePassword && location.pathname !== "/app/account") throw redirect({ to: "/app/account" });
+    // Reporting Officers and Research Associates have the tracker, the room and their account, nothing else.
+    if (!readsProjects(me.role) && !/^\/app\/(research|room|account)(\/|$)/.test(location.pathname)) throw redirect({ to: homeFor(me.role) });
     return { me };
   },
   component: AppLayout,
@@ -49,12 +52,13 @@ function AppLayout() {
   }
 
   // Officials and admins jump straight to any vertical from the sidebar.
-  const showVerticals = me.role !== "vertical_head";
+  const showVerticals = me.role === "admin" || me.role === "official";
   const verticals = useQuery({ ...verticalsQuery, enabled: showVerticals });
   const projects = useQuery({ ...projectsQuery, enabled: showVerticals });
   const countFor = (id: string) => projects.data?.filter((p) => p.vertical_id === id).length ?? 0;
 
-  const roleLabel = me.role === "admin" ? "Administrator" : me.role === "official" ? "Official" : "Vertical Head";
+  const isRa = me.role === "research_associate";
+  const roleLabel = me.role === "admin" ? "Administrator" : me.role === "official" ? "Official" : me.role === "reporting_officer" ? "Reporting Officer" : isRa ? "Research Associate" : "Vertical Head";
   const initials = (me.name ?? "U").split(" ").map((s: string) => s[0]).join("").slice(0, 2).toUpperCase();
 
   const isHead = me.role === "vertical_head";
@@ -68,21 +72,35 @@ function AppLayout() {
   const nav = (
     <nav className="space-y-5" onClick={() => setOpen(false)}>
       {canAdd && <Link to="/app/projects/new" search={{ v: inVertical }} className="flex items-center justify-center gap-2 rounded-lg bg-white px-3 py-2.5 text-sm font-semibold text-primary shadow-sm transition duration-150 hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"><Plus className="h-4 w-4" />Add project</Link>}
-      <NavGroup title="Projects">
+      {readsProjects(me.role) && <NavGroup title="Projects">
         {isHead && <Link to="/app/vertical" className={linkCls} activeProps={activeCls}><FolderKanban className="h-4 w-4" />My projects</Link>}
         {!isHead && <Link to="/app/dashboard" className={linkCls} activeProps={activeCls}><LayoutDashboard className="h-4 w-4" />Dashboard</Link>}
         {!isHead && <Link to="/app/projects" activeOptions={{ exact: true, includeSearch: false }} className={linkCls} activeProps={activeCls}><List className="h-4 w-4" />All projects</Link>}
         <Link to="/app/report" className={linkCls} activeProps={activeCls}><FileText className="h-4 w-4" />Project reports</Link>
+      </NavGroup>}
+      <NavGroup title="Research Associates">
+        {isRa ? (
+          <>
+            {me.raId && <Link to="/app/research/$id" params={{ id: me.raId }} className={linkCls} activeProps={activeCls}><GraduationCap className="h-4 w-4" />My page</Link>}
+            <Link to="/app/research/tasks" className={linkCls} activeProps={activeCls}><ListTodo className="h-4 w-4" />Tasks</Link>
+            <Link to="/app/research/weekly" className={linkCls} activeProps={activeCls}><CalendarCheck className="h-4 w-4" />Weekly update</Link>
+            <Link to="/app/research/outputs" className={linkCls} activeProps={activeCls}><FilePlus2 className="h-4 w-4" />Publications &amp; outputs</Link>
+            <Link to="/app/research/past" className={linkCls} activeProps={activeCls}><History className="h-4 w-4" />Past work</Link>
+          </>
+        ) : (
+          <Link to="/app/research" className={linkCls} activeProps={activeCls}><GraduationCap className="h-4 w-4" />{isHead ? "My unit's RAs" : me.role === "reporting_officer" ? "My team" : "RA tracker"}</Link>
+        )}
       </NavGroup>
       <NavGroup title="Institute">
         <Link to="/app/room" className={linkCls} activeProps={activeCls}><CalendarClock className="h-4 w-4" />Conference room</Link>
-        {!isHead && <Link to="/app/records" className={linkCls} activeProps={activeCls}><Archive className="h-4 w-4" />Audits &amp; reports</Link>}
+        {showVerticals && <Link to="/app/records" className={linkCls} activeProps={activeCls}><Archive className="h-4 w-4" />Audits &amp; reports</Link>}
         <a href="/live" target="_blank" rel="noreferrer" title="Opens in a new tab" className={linkCls}><MonitorPlay className="h-4 w-4" />Live presentation<ExternalLink className="ml-auto h-3.5 w-3.5 opacity-50" /></a>
       </NavGroup>
       {isAdmin && (
         <NavGroup title="Administration">
           <Link to="/app/admin/users" className={linkCls} activeProps={activeCls}><Users className="h-4 w-4" />Manage users</Link>
           <Link to="/app/admin/verticals" className={linkCls} activeProps={activeCls}><Layers className="h-4 w-4" />Manage verticals</Link>
+          <Link to="/app/admin/research" className={linkCls} activeProps={activeCls}><Settings2 className="h-4 w-4" />RA tracker settings</Link>
         </NavGroup>
       )}
       {showVerticals && verticals.data && (

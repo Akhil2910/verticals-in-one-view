@@ -18,6 +18,8 @@ export type SessionUser = {
   role: Role;
   vertical_id: string | null;
   must_change_password: boolean;
+  /** Their record in the Research Associate tracker, if they have one. */
+  ra_id: string | null;
 };
 
 /** Stored as `scrypt$<salt hex>$<hash hex>`. */
@@ -72,8 +74,8 @@ export async function currentUser(): Promise<SessionUser | null> {
   const token = getCookie(COOKIE);
   if (!token) return null;
   const [u] = await db()<SessionUser[]>`
-    select u.id, u.email, u.full_name, u.role, u.vertical_id, u.must_change_password
-    from sessions s join users u on u.id = s.user_id
+    select u.id, u.email, u.full_name, u.role, u.vertical_id, u.must_change_password, p.id as ra_id
+    from sessions s join users u on u.id = s.user_id left join ra_people p on p.user_id = u.id
     where s.token_hash = ${sha256(token)} and s.expires_at > now()`;
   return u ?? null;
 }

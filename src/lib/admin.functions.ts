@@ -5,7 +5,7 @@ import type { Role } from "./types";
 // Loaded inside handlers so the server-only modules never reach the browser bundle.
 const server = async () => ({ ...(await import("@/server/db.server")), ...(await import("@/server/auth.server")) });
 
-const roleEnum = z.enum(["admin", "official", "vertical_head"]);
+const roleEnum = z.enum(["admin", "official", "vertical_head", "reporting_officer", "research_associate"]);
 
 export const listUsers = createServerFn({ method: "GET" }).handler(async () => {
   const { db, requireUser } = await server();
@@ -29,6 +29,7 @@ export const createUser = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { db, requireUser, hashPassword } = await server();
     await requireUser(["admin"]);
+    if (data.role === "research_associate") throw new Error("Add Research Associates under RA tracker settings, which also makes their login.");
     if (data.role === "vertical_head" && !data.vertical_id) throw new Error("Choose a vertical for this head.");
     try {
       await db()`
@@ -59,6 +60,8 @@ export const updateUser = createServerFn({ method: "POST" })
     const me = await requireUser(["admin"]);
     if (data.role === "vertical_head" && !data.vertical_id) throw new Error("Choose a vertical for this head.");
     if (data.user_id === me.id && data.role !== "admin") throw new Error("You cannot remove your own admin role.");
+    const [was] = await db()<{ role: Role }[]>`select role from users where id = ${data.user_id}`;
+    if (was && (was.role === "research_associate") !== (data.role === "research_associate")) throw new Error("A Research Associate's login can't change to another role, or the other way round. Make a separate login.");
     await db()`
       update users set full_name = ${data.full_name}, role = ${data.role},
         vertical_id = ${data.role === "vertical_head" ? data.vertical_id : null}

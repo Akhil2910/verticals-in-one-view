@@ -6,7 +6,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { expenditureProblem, missingFiles, totalExpenditure, type Me } from "./data";
-import type { Project, Vertical } from "./types";
+import { PROJECT_ROLES, type Project, type Vertical } from "./types";
 
 // Loaded inside handlers so the server-only modules never reach the browser bundle.
 const server = async () => ({ ...(await import("@/server/db.server")), ...(await import("@/server/auth.server")) });
@@ -69,7 +69,7 @@ export const getMe = createServerFn({ method: "GET" }).handler(async (): Promise
   const { currentUser } = await server();
   const u = await currentUser();
   if (!u) return null;
-  return { userId: u.id, email: u.email, role: u.role, verticalId: u.vertical_id, name: u.full_name ?? u.email, mustChangePassword: u.must_change_password };
+  return { userId: u.id, email: u.email, role: u.role, verticalId: u.vertical_id, name: u.full_name ?? u.email, mustChangePassword: u.must_change_password, raId: u.ra_id };
 });
 
 export const signIn = createServerFn({ method: "POST" })
@@ -158,7 +158,7 @@ export const deleteVertical = createServerFn({ method: "POST" })
 
 export const listProjects = createServerFn({ method: "GET" }).handler(async () => {
   const { db, requireUser } = await server();
-  const me = await requireUser();
+  const me = await requireUser(PROJECT_ROLES);
   return me.role === "vertical_head"
     ? db()<Project[]>`select * from projects where vertical_id = ${me.vertical_id} order by total_cost desc nulls last, name`
     : db()<Project[]>`select * from projects order by total_cost desc nulls last, name`;
@@ -168,7 +168,7 @@ export const getProject = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data }) => {
     const { db, requireUser } = await server();
-    const me = await requireUser();
+    const me = await requireUser(PROJECT_ROLES);
     const [p] = await db()<Project[]>`select * from projects where id = ${data.id}`;
     if (!p || (me.role === "vertical_head" && p.vertical_id !== me.vertical_id)) throw new Error("Project not found.");
     return p;
@@ -222,6 +222,6 @@ export const deleteProject = createServerFn({ method: "POST" })
 function friendly(e: unknown) {
   const code = (e as { code?: string }).code;
   if (code === "23505") return new Error("That name is already in use.");
-  if (code === "23503") return new Error("This vertical has projects. Move or delete them first.");
+  if (code === "23503") return new Error("This vertical has projects or Research Associates. Move or delete them first.");
   return e instanceof Error ? e : new Error(String(e));
 }

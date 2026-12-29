@@ -2,7 +2,7 @@
 // read the project sees its files; admins and that vertical's head can add or remove them.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import type { ProjectFile } from "./types";
+import { PROJECT_ROLES, type ProjectFile } from "./types";
 
 const server = async () => ({ ...(await import("@/server/db.server")), ...(await import("@/server/auth.server")) });
 
@@ -51,7 +51,7 @@ export function looksLikeImage(b: Uint8Array) {
 /** Loads the project and checks the caller may read it (and, if `write`, change it). */
 async function accessProject(projectId: string, write: boolean) {
   const { db, requireUser } = await server();
-  const me = await requireUser(write ? ["admin", "vertical_head"] : undefined);
+  const me = await requireUser(write ? ["admin", "vertical_head"] : PROJECT_ROLES);
   const [p] = await db()<{ vertical_id: string }[]>`select vertical_id from projects where id = ${projectId}`;
   if (!p || (me.role === "vertical_head" && p.vertical_id !== me.vertical_id)) throw new Error("Project not found.");
   return me;

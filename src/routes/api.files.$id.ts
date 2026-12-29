@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { readsProjects } from "@/lib/types";
 
 // GET /api/files/:id — the bytes of a project document or photo, for signed-in users who
 // may see that project. Photos open in the page; everything else downloads.
@@ -15,7 +16,7 @@ export const Route = createFileRoute("/api/files/$id")({
         const [f] = await db()<{ kind: string; file_name: string; mime_type: string; data: Buffer; vertical_id: string }[]>`
           select f.kind, f.file_name, f.mime_type, f.data, p.vertical_id
           from project_files f join projects p on p.id = f.project_id where f.id = ${params.id}`;
-        if (!f || (me.role === "vertical_head" && f.vertical_id !== me.vertical_id)) return new Response("Not found", { status: 404 });
+        if (!f || !readsProjects(me.role) || (me.role === "vertical_head" && f.vertical_id !== me.vertical_id)) return new Response("Not found", { status: 404 });
 
         const inline = f.mime_type.startsWith("image/") && new URL(request.url).searchParams.get("download") === null;
         const name = encodeURIComponent(f.file_name);

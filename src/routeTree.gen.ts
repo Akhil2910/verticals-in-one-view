@@ -20,14 +20,24 @@ import { Route as AppReportRouteImport } from './routes/app.report'
 import { Route as AppRoomRouteImport } from './routes/app.room'
 import { Route as AppVerticalRouteImport } from './routes/app.vertical'
 import { Route as ApiFilesIdRouteImport } from './routes/api.files.$id'
+import { Route as ApiRaFilesIdRouteImport } from './routes/api.ra-files.$id'
 import { Route as ApiRecordsIdRouteImport } from './routes/api.records.$id'
+import { Route as AppAdminResearchRouteImport } from './routes/app.admin.research'
 import { Route as AppAdminUsersRouteImport } from './routes/app.admin.users'
 import { Route as AppAdminVerticalsRouteImport } from './routes/app.admin.verticals'
 import { Route as AppProjectsIndexRouteImport } from './routes/app.projects.index'
 import { Route as AppProjectsNewRouteImport } from './routes/app.projects.new'
+import { Route as AppResearchIndexRouteImport } from './routes/app.research.index'
+import { Route as AppResearchIdRouteImport } from './routes/app.research.$id'
+import { Route as AppResearchPastRouteImport } from './routes/app.research.past'
+import { Route as AppResearchTasksRouteImport } from './routes/app.research.tasks'
+import { Route as AppResearchWeeklyRouteImport } from './routes/app.research.weekly'
 import { Route as AppVerticalsIdRouteImport } from './routes/app.verticals.$id'
 import { Route as AppProjectsIdIndexRouteImport } from './routes/app.projects.$id.index'
 import { Route as AppProjectsIdEditRouteImport } from './routes/app.projects.$id.edit'
+import { Route as AppResearchOutputsIndexRouteImport } from './routes/app.research.outputs.index'
+import { Route as AppResearchOutputsIdRouteImport } from './routes/app.research.outputs.$id'
+import { Route as AppResearchOutputsNewRouteImport } from './routes/app.research.outputs.new'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -84,10 +94,20 @@ const ApiFilesIdRoute = ApiFilesIdRouteImport.update({
   path: '/api/files/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiRaFilesIdRoute = ApiRaFilesIdRouteImport.update({
+  id: '/api/ra-files/$id',
+  path: '/api/ra-files/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiRecordsIdRoute = ApiRecordsIdRouteImport.update({
   id: '/api/records/$id',
   path: '/api/records/$id',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AppAdminResearchRoute = AppAdminResearchRouteImport.update({
+  id: '/admin/research',
+  path: '/admin/research',
+  getParentRoute: () => AppRoute,
 } as any)
 const AppAdminUsersRoute = AppAdminUsersRouteImport.update({
   id: '/admin/users',
@@ -109,6 +129,31 @@ const AppProjectsNewRoute = AppProjectsNewRouteImport.update({
   path: '/projects/new',
   getParentRoute: () => AppRoute,
 } as any)
+const AppResearchIndexRoute = AppResearchIndexRouteImport.update({
+  id: '/research/',
+  path: '/research/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppResearchIdRoute = AppResearchIdRouteImport.update({
+  id: '/research/$id',
+  path: '/research/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppResearchPastRoute = AppResearchPastRouteImport.update({
+  id: '/research/past',
+  path: '/research/past',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppResearchTasksRoute = AppResearchTasksRouteImport.update({
+  id: '/research/tasks',
+  path: '/research/tasks',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppResearchWeeklyRoute = AppResearchWeeklyRouteImport.update({
+  id: '/research/weekly',
+  path: '/research/weekly',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppVerticalsIdRoute = AppVerticalsIdRouteImport.update({
   id: '/verticals/$id',
   path: '/verticals/$id',
@@ -124,6 +169,21 @@ const AppProjectsIdEditRoute = AppProjectsIdEditRouteImport.update({
   path: '/projects/$id/edit',
   getParentRoute: () => AppRoute,
 } as any)
+const AppResearchOutputsIndexRoute = AppResearchOutputsIndexRouteImport.update({
+  id: '/research/outputs/',
+  path: '/research/outputs/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppResearchOutputsIdRoute = AppResearchOutputsIdRouteImport.update({
+  id: '/research/outputs/$id',
+  path: '/research/outputs/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppResearchOutputsNewRoute = AppResearchOutputsNewRouteImport.update({
+  id: '/research/outputs/new',
+  path: '/research/outputs/new',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -137,14 +197,24 @@ export interface FileRoutesByFullPath {
   '/app/room': typeof AppRoomRoute
   '/app/vertical': typeof AppVerticalRoute
   '/api/files/$id': typeof ApiFilesIdRoute
+  '/api/ra-files/$id': typeof ApiRaFilesIdRoute
   '/api/records/$id': typeof ApiRecordsIdRoute
+  '/app/admin/research': typeof AppAdminResearchRoute
   '/app/admin/users': typeof AppAdminUsersRoute
   '/app/admin/verticals': typeof AppAdminVerticalsRoute
   '/app/projects/new': typeof AppProjectsNewRoute
+  '/app/research/$id': typeof AppResearchIdRoute
+  '/app/research/past': typeof AppResearchPastRoute
+  '/app/research/tasks': typeof AppResearchTasksRoute
+  '/app/research/weekly': typeof AppResearchWeeklyRoute
   '/app/verticals/$id': typeof AppVerticalsIdRoute
   '/app/projects/': typeof AppProjectsIndexRoute
+  '/app/research/': typeof AppResearchIndexRoute
   '/app/projects/$id/edit': typeof AppProjectsIdEditRoute
+  '/app/research/outputs/$id': typeof AppResearchOutputsIdRoute
+  '/app/research/outputs/new': typeof AppResearchOutputsNewRoute
   '/app/projects/$id/': typeof AppProjectsIdIndexRoute
+  '/app/research/outputs/': typeof AppResearchOutputsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -158,14 +228,24 @@ export interface FileRoutesByTo {
   '/app/room': typeof AppRoomRoute
   '/app/vertical': typeof AppVerticalRoute
   '/api/files/$id': typeof ApiFilesIdRoute
+  '/api/ra-files/$id': typeof ApiRaFilesIdRoute
   '/api/records/$id': typeof ApiRecordsIdRoute
+  '/app/admin/research': typeof AppAdminResearchRoute
   '/app/admin/users': typeof AppAdminUsersRoute
   '/app/admin/verticals': typeof AppAdminVerticalsRoute
   '/app/projects/new': typeof AppProjectsNewRoute
+  '/app/research/$id': typeof AppResearchIdRoute
+  '/app/research/past': typeof AppResearchPastRoute
+  '/app/research/tasks': typeof AppResearchTasksRoute
+  '/app/research/weekly': typeof AppResearchWeeklyRoute
   '/app/verticals/$id': typeof AppVerticalsIdRoute
   '/app/projects': typeof AppProjectsIndexRoute
+  '/app/research': typeof AppResearchIndexRoute
   '/app/projects/$id/edit': typeof AppProjectsIdEditRoute
+  '/app/research/outputs/$id': typeof AppResearchOutputsIdRoute
+  '/app/research/outputs/new': typeof AppResearchOutputsNewRoute
   '/app/projects/$id': typeof AppProjectsIdIndexRoute
+  '/app/research/outputs': typeof AppResearchOutputsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -180,14 +260,24 @@ export interface FileRoutesById {
   '/app/room': typeof AppRoomRoute
   '/app/vertical': typeof AppVerticalRoute
   '/api/files/$id': typeof ApiFilesIdRoute
+  '/api/ra-files/$id': typeof ApiRaFilesIdRoute
   '/api/records/$id': typeof ApiRecordsIdRoute
+  '/app/admin/research': typeof AppAdminResearchRoute
   '/app/admin/users': typeof AppAdminUsersRoute
   '/app/admin/verticals': typeof AppAdminVerticalsRoute
   '/app/projects/new': typeof AppProjectsNewRoute
+  '/app/research/$id': typeof AppResearchIdRoute
+  '/app/research/past': typeof AppResearchPastRoute
+  '/app/research/tasks': typeof AppResearchTasksRoute
+  '/app/research/weekly': typeof AppResearchWeeklyRoute
   '/app/verticals/$id': typeof AppVerticalsIdRoute
   '/app/projects/': typeof AppProjectsIndexRoute
+  '/app/research/': typeof AppResearchIndexRoute
   '/app/projects/$id/edit': typeof AppProjectsIdEditRoute
+  '/app/research/outputs/$id': typeof AppResearchOutputsIdRoute
+  '/app/research/outputs/new': typeof AppResearchOutputsNewRoute
   '/app/projects/$id/': typeof AppProjectsIdIndexRoute
+  '/app/research/outputs/': typeof AppResearchOutputsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -203,14 +293,24 @@ export interface FileRouteTypes {
     | '/app/room'
     | '/app/vertical'
     | '/api/files/$id'
+    | '/api/ra-files/$id'
     | '/api/records/$id'
+    | '/app/admin/research'
     | '/app/admin/users'
     | '/app/admin/verticals'
     | '/app/projects/new'
+    | '/app/research/$id'
+    | '/app/research/past'
+    | '/app/research/tasks'
+    | '/app/research/weekly'
     | '/app/verticals/$id'
     | '/app/projects/'
+    | '/app/research/'
     | '/app/projects/$id/edit'
+    | '/app/research/outputs/$id'
+    | '/app/research/outputs/new'
     | '/app/projects/$id/'
+    | '/app/research/outputs/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -224,14 +324,24 @@ export interface FileRouteTypes {
     | '/app/room'
     | '/app/vertical'
     | '/api/files/$id'
+    | '/api/ra-files/$id'
     | '/api/records/$id'
+    | '/app/admin/research'
     | '/app/admin/users'
     | '/app/admin/verticals'
     | '/app/projects/new'
+    | '/app/research/$id'
+    | '/app/research/past'
+    | '/app/research/tasks'
+    | '/app/research/weekly'
     | '/app/verticals/$id'
     | '/app/projects'
+    | '/app/research'
     | '/app/projects/$id/edit'
+    | '/app/research/outputs/$id'
+    | '/app/research/outputs/new'
     | '/app/projects/$id'
+    | '/app/research/outputs'
   id:
     | '__root__'
     | '/'
@@ -245,14 +355,24 @@ export interface FileRouteTypes {
     | '/app/room'
     | '/app/vertical'
     | '/api/files/$id'
+    | '/api/ra-files/$id'
     | '/api/records/$id'
+    | '/app/admin/research'
     | '/app/admin/users'
     | '/app/admin/verticals'
     | '/app/projects/new'
+    | '/app/research/$id'
+    | '/app/research/past'
+    | '/app/research/tasks'
+    | '/app/research/weekly'
     | '/app/verticals/$id'
     | '/app/projects/'
+    | '/app/research/'
     | '/app/projects/$id/edit'
+    | '/app/research/outputs/$id'
+    | '/app/research/outputs/new'
     | '/app/projects/$id/'
+    | '/app/research/outputs/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -261,6 +381,7 @@ export interface RootRouteChildren {
   LiveRoute: typeof LiveRoute
   SetupRoute: typeof SetupRoute
   ApiFilesIdRoute: typeof ApiFilesIdRoute
+  ApiRaFilesIdRoute: typeof ApiRaFilesIdRoute
   ApiRecordsIdRoute: typeof ApiRecordsIdRoute
 }
 
@@ -343,12 +464,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiFilesIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/ra-files/$id': {
+      id: '/api/ra-files/$id'
+      path: '/api/ra-files/$id'
+      fullPath: '/api/ra-files/$id'
+      preLoaderRoute: typeof ApiRaFilesIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/records/$id': {
       id: '/api/records/$id'
       path: '/api/records/$id'
       fullPath: '/api/records/$id'
       preLoaderRoute: typeof ApiRecordsIdRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/app/admin/research': {
+      id: '/app/admin/research'
+      path: '/admin/research'
+      fullPath: '/app/admin/research'
+      preLoaderRoute: typeof AppAdminResearchRouteImport
+      parentRoute: typeof AppRoute
     }
     '/app/admin/users': {
       id: '/app/admin/users'
@@ -378,6 +513,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProjectsNewRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/research/': {
+      id: '/app/research/'
+      path: '/research'
+      fullPath: '/app/research/'
+      preLoaderRoute: typeof AppResearchIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/research/$id': {
+      id: '/app/research/$id'
+      path: '/research/$id'
+      fullPath: '/app/research/$id'
+      preLoaderRoute: typeof AppResearchIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/research/past': {
+      id: '/app/research/past'
+      path: '/research/past'
+      fullPath: '/app/research/past'
+      preLoaderRoute: typeof AppResearchPastRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/research/tasks': {
+      id: '/app/research/tasks'
+      path: '/research/tasks'
+      fullPath: '/app/research/tasks'
+      preLoaderRoute: typeof AppResearchTasksRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/research/weekly': {
+      id: '/app/research/weekly'
+      path: '/research/weekly'
+      fullPath: '/app/research/weekly'
+      preLoaderRoute: typeof AppResearchWeeklyRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/verticals/$id': {
       id: '/app/verticals/$id'
       path: '/verticals/$id'
@@ -399,6 +569,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProjectsIdEditRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/research/outputs/': {
+      id: '/app/research/outputs/'
+      path: '/research/outputs'
+      fullPath: '/app/research/outputs/'
+      preLoaderRoute: typeof AppResearchOutputsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/research/outputs/$id': {
+      id: '/app/research/outputs/$id'
+      path: '/research/outputs/$id'
+      fullPath: '/app/research/outputs/$id'
+      preLoaderRoute: typeof AppResearchOutputsIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/research/outputs/new': {
+      id: '/app/research/outputs/new'
+      path: '/research/outputs/new'
+      fullPath: '/app/research/outputs/new'
+      preLoaderRoute: typeof AppResearchOutputsNewRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -409,13 +600,22 @@ interface AppRouteChildren {
   AppReportRoute: typeof AppReportRoute
   AppRoomRoute: typeof AppRoomRoute
   AppVerticalRoute: typeof AppVerticalRoute
+  AppAdminResearchRoute: typeof AppAdminResearchRoute
   AppAdminUsersRoute: typeof AppAdminUsersRoute
   AppAdminVerticalsRoute: typeof AppAdminVerticalsRoute
   AppProjectsNewRoute: typeof AppProjectsNewRoute
+  AppResearchIdRoute: typeof AppResearchIdRoute
+  AppResearchPastRoute: typeof AppResearchPastRoute
+  AppResearchTasksRoute: typeof AppResearchTasksRoute
+  AppResearchWeeklyRoute: typeof AppResearchWeeklyRoute
   AppVerticalsIdRoute: typeof AppVerticalsIdRoute
   AppProjectsIndexRoute: typeof AppProjectsIndexRoute
+  AppResearchIndexRoute: typeof AppResearchIndexRoute
   AppProjectsIdEditRoute: typeof AppProjectsIdEditRoute
+  AppResearchOutputsIdRoute: typeof AppResearchOutputsIdRoute
+  AppResearchOutputsNewRoute: typeof AppResearchOutputsNewRoute
   AppProjectsIdIndexRoute: typeof AppProjectsIdIndexRoute
+  AppResearchOutputsIndexRoute: typeof AppResearchOutputsIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -425,13 +625,22 @@ const AppRouteChildren: AppRouteChildren = {
   AppReportRoute: AppReportRoute,
   AppRoomRoute: AppRoomRoute,
   AppVerticalRoute: AppVerticalRoute,
+  AppAdminResearchRoute: AppAdminResearchRoute,
   AppAdminUsersRoute: AppAdminUsersRoute,
   AppAdminVerticalsRoute: AppAdminVerticalsRoute,
   AppProjectsNewRoute: AppProjectsNewRoute,
+  AppResearchIdRoute: AppResearchIdRoute,
+  AppResearchPastRoute: AppResearchPastRoute,
+  AppResearchTasksRoute: AppResearchTasksRoute,
+  AppResearchWeeklyRoute: AppResearchWeeklyRoute,
   AppVerticalsIdRoute: AppVerticalsIdRoute,
   AppProjectsIndexRoute: AppProjectsIndexRoute,
+  AppResearchIndexRoute: AppResearchIndexRoute,
   AppProjectsIdEditRoute: AppProjectsIdEditRoute,
+  AppResearchOutputsIdRoute: AppResearchOutputsIdRoute,
+  AppResearchOutputsNewRoute: AppResearchOutputsNewRoute,
   AppProjectsIdIndexRoute: AppProjectsIdIndexRoute,
+  AppResearchOutputsIndexRoute: AppResearchOutputsIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
@@ -442,6 +651,7 @@ const rootRouteChildren: RootRouteChildren = {
   LiveRoute: LiveRoute,
   SetupRoute: SetupRoute,
   ApiFilesIdRoute: ApiFilesIdRoute,
+  ApiRaFilesIdRoute: ApiRaFilesIdRoute,
   ApiRecordsIdRoute: ApiRecordsIdRoute,
 }
 export const routeTree = rootRouteImport

@@ -20,6 +20,7 @@ export const Route = createFileRoute("/app/admin/users")({
 const ROLES: { v: Role; l: string }[] = [
   { v: "vertical_head", l: "Vertical Head" },
   { v: "official", l: "Official (view only)" },
+  { v: "reporting_officer", l: "Reporting Officer (RA tracker)" },
   { v: "admin", l: "Admin" },
 ];
 const sel = "h-9 w-full rounded-md border border-input bg-background px-2 text-sm";
@@ -109,7 +110,7 @@ function UserRow({ u, verticals, onChange }: { u: U; verticals: Vertical[]; onCh
     <tr className="row-hover border-t">
       <td className="px-3 py-2"><Input value={name} onChange={(e) => setName(e.target.value)} /></td>
       <td className="px-3 py-2">{u.email}</td>
-      <td className="px-3 py-2"><select className={sel} value={role} onChange={(e) => setRole(e.target.value as Role)}>{ROLES.map((r) => <option key={r.v} value={r.v}>{r.l}</option>)}</select></td>
+      <td className="px-3 py-2">{u.role === "research_associate" ? "Research Associate" : <select className={sel} value={role} onChange={(e) => setRole(e.target.value as Role)}>{ROLES.map((r) => <option key={r.v} value={r.v}>{r.l}</option>)}</select>}</td>
       <td className="px-3 py-2"><select className={sel} disabled={role !== "vertical_head"} value={vid} onChange={(e) => setVid(e.target.value)}><option value="">—</option>{verticals.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select></td>
       <td className="px-3 py-2"><Input placeholder="Leave blank" minLength={8} value={pw} onChange={(e) => setPw(e.target.value)} /></td>
       <td className="px-3 py-2 whitespace-nowrap"><Button size="sm" onClick={save}>Save</Button> <Button size="sm" variant="ghost" onClick={remove}>Delete</Button></td>

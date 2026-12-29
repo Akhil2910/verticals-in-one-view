@@ -1,6 +1,9 @@
 // Row shapes returned by the server functions (see db/migrations/001_init.sql).
 
-export type Role = "admin" | "official" | "vertical_head";
+export type Role = "admin" | "official" | "vertical_head" | "reporting_officer" | "research_associate";
+/** Reporting Officers and Research Associates use only their tracker and the conference room. */
+export const PROJECT_ROLES: Role[] = ["admin", "official", "vertical_head"];
+export const readsProjects = (r: Role | null) => !!r && PROJECT_ROLES.includes(r);
 
 export type Vertical = {
   id: string;
