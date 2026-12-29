@@ -15,6 +15,7 @@ import { Route as LiveRouteImport } from './routes/live'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as AppAccountRouteImport } from './routes/app.account'
 import { Route as AppDashboardRouteImport } from './routes/app.dashboard'
+import { Route as AppMissingFilesRouteImport } from './routes/app.missing-files'
 import { Route as AppRecordsRouteImport } from './routes/app.records'
 import { Route as AppReportRouteImport } from './routes/app.report'
 import { Route as AppRoomRouteImport } from './routes/app.room'
@@ -67,6 +68,11 @@ const AppAccountRoute = AppAccountRouteImport.update({
 const AppDashboardRoute = AppDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMissingFilesRoute = AppMissingFilesRouteImport.update({
+  id: '/missing-files',
+  path: '/missing-files',
   getParentRoute: () => AppRoute,
 } as any)
 const AppRecordsRoute = AppRecordsRouteImport.update({
@@ -192,6 +198,7 @@ export interface FileRoutesByFullPath {
   '/setup': typeof SetupRoute
   '/app/account': typeof AppAccountRoute
   '/app/dashboard': typeof AppDashboardRoute
+  '/app/missing-files': typeof AppMissingFilesRoute
   '/app/records': typeof AppRecordsRoute
   '/app/report': typeof AppReportRoute
   '/app/room': typeof AppRoomRoute
@@ -223,6 +230,7 @@ export interface FileRoutesByTo {
   '/setup': typeof SetupRoute
   '/app/account': typeof AppAccountRoute
   '/app/dashboard': typeof AppDashboardRoute
+  '/app/missing-files': typeof AppMissingFilesRoute
   '/app/records': typeof AppRecordsRoute
   '/app/report': typeof AppReportRoute
   '/app/room': typeof AppRoomRoute
@@ -255,6 +263,7 @@ export interface FileRoutesById {
   '/setup': typeof SetupRoute
   '/app/account': typeof AppAccountRoute
   '/app/dashboard': typeof AppDashboardRoute
+  '/app/missing-files': typeof AppMissingFilesRoute
   '/app/records': typeof AppRecordsRoute
   '/app/report': typeof AppReportRoute
   '/app/room': typeof AppRoomRoute
@@ -288,6 +297,7 @@ export interface FileRouteTypes {
     | '/setup'
     | '/app/account'
     | '/app/dashboard'
+    | '/app/missing-files'
     | '/app/records'
     | '/app/report'
     | '/app/room'
@@ -319,6 +329,7 @@ export interface FileRouteTypes {
     | '/setup'
     | '/app/account'
     | '/app/dashboard'
+    | '/app/missing-files'
     | '/app/records'
     | '/app/report'
     | '/app/room'
@@ -350,6 +361,7 @@ export interface FileRouteTypes {
     | '/setup'
     | '/app/account'
     | '/app/dashboard'
+    | '/app/missing-files'
     | '/app/records'
     | '/app/report'
     | '/app/room'
@@ -427,6 +439,13 @@ declare module '@tanstack/react-router' {
       path: '/dashboard'
       fullPath: '/app/dashboard'
       preLoaderRoute: typeof AppDashboardRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/missing-files': {
+      id: '/app/missing-files'
+      path: '/missing-files'
+      fullPath: '/app/missing-files'
+      preLoaderRoute: typeof AppMissingFilesRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/records': {
@@ -596,6 +615,7 @@ declare module '@tanstack/react-router' {
 interface AppRouteChildren {
   AppAccountRoute: typeof AppAccountRoute
   AppDashboardRoute: typeof AppDashboardRoute
+  AppMissingFilesRoute: typeof AppMissingFilesRoute
   AppRecordsRoute: typeof AppRecordsRoute
   AppReportRoute: typeof AppReportRoute
   AppRoomRoute: typeof AppRoomRoute
@@ -621,6 +641,7 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppAccountRoute: AppAccountRoute,
   AppDashboardRoute: AppDashboardRoute,
+  AppMissingFilesRoute: AppMissingFilesRoute,
   AppRecordsRoute: AppRecordsRoute,
   AppReportRoute: AppReportRoute,
   AppRoomRoute: AppRoomRoute,

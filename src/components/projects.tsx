@@ -1,7 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, Search, type LucideIcon } from "lucide-react";
-import { fmtDate, inCrores, inr, inrCompact, pct, searchText, totalHours, yetToReceive, progressNotApplicable, type Project, type Vertical } from "@/lib/data";
+import { byNewest, fmtDate, inCrores, inr, inrCompact, pct, searchText, totalHours, yetToReceive, progressNotApplicable, type Project, type Vertical } from "@/lib/data";
 
 export const STATUSES = ["Ongoing", "Completed"] as const;
 
@@ -61,15 +61,15 @@ export function FundsBar({ received, pending, className = "h-2" }: { received: n
 const selectCls = "h-9 rounded-md border border-input bg-card px-2 text-sm shadow-sm";
 
 
-type SortKey = "name" | "vertical" | "status" | "progress" | "cost" | "due" | "updated";
+type SortKey = "start" | "name" | "vertical" | "status" | "progress" | "cost" | "due";
 const SORTS: Record<SortKey, (p: Project) => string | number> = {
+  start: (p) => p.start_date ?? "",
   name: (p) => p.name.toLowerCase(),
   vertical: (p) => p.vertical_id, // replaced by the vertical name inside the table
   status: (p) => p.status,
   progress: (p) => Number(p.physical_progress),
   cost: (p) => Number(p.total_cost),
   due: (p) => yetToReceive(p), // "Funds received" column sorts by the amount still due
-  updated: (p) => p.updated_at,
 };
 
 export function ProjectsTable({
@@ -91,7 +91,7 @@ export function ProjectsTable({
   const [status, setStatus] = useState("");
   const [vert, setVert] = useState("");
   const [client, setClient] = useState("");
-  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "cost", dir: -1 });
+  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "start", dir: -1 });
   const vName = (id: string) => verticals.find((v) => v.id === id)?.name ?? "—";
   const rows = useMemo(() => {
     const list = projects.filter(
@@ -103,8 +103,10 @@ export function ProjectsTable({
     );
     const val = sort.key === "vertical" ? (p: Project) => vName(p.vertical_id) : SORTS[sort.key];
     return list.sort((a, b) => {
+      // Projects without a start date stay at the bottom, whichever way the dates run.
+      if (sort.key === "start" && !a.start_date !== !b.start_date) return a.start_date ? -1 : 1;
       const x = val(a), y = val(b);
-      return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y))) * sort.dir;
+      return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y))) * sort.dir || byNewest(a, b);
     });
   }, [projects, q, status, vert, client, sort]);
   const navigate = useNavigate();
@@ -156,11 +158,11 @@ export function ProjectsTable({
             <tr className="border-b">
               {head("name", "Project / Programme")}
               {showVertical && head("vertical", "Vertical")}
+              {head("start", "Started")}
               {head("status", "Status")}
               {head("progress", "Physical progress", "w-40")}
               {head("cost", "Total cost", "text-right", "(₹ Crores)")}
               {head("due", "Received · Due", "w-44", "(%) · (₹ Crores)")}
-              {head("updated", "Updated")}
             </tr>
           </thead>
           <tbody>
@@ -180,6 +182,7 @@ export function ProjectsTable({
                   )}
                 </td>
                 {showVertical && <td className="px-4 py-3 text-muted-foreground">{vName(p.vertical_id)}</td>}
+                <td className="whitespace-nowrap px-4 py-3 tabular-nums">{fmtDate(p.start_date)}</td>
                 <td className="px-4 py-3"><StatusBadge s={p.status} /></td>
                 <td className="px-4 py-3">
                   {progressNotApplicable(p, vName(p.vertical_id)) ? (
@@ -196,7 +199,6 @@ export function ProjectsTable({
                   <FundsBar received={Number(p.amount_received)} pending={yetToReceive(p)} className="h-1.5" />
                   <div className="mt-1 text-xs tabular-nums text-muted-foreground">{pct(Number(p.amount_received), Number(p.total_cost))}% · {inCrores(yetToReceive(p))} due</div>
                 </td>
-                <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">{fmtDate(p.updated_at)}</td>
               </tr>
             ))}
           </tbody>

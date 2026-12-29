@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { ArrowLeft, LayoutDashboard } from "lucide-react";
-import { Panel, PaymentPanel, PendingPanel, RecentActivity, SizePanel, TrendChart } from "@/components/insights";
+import { Panel, PaymentPanel, PendingPanel, LatestProjects, SizePanel, TrendChart } from "@/components/insights";
 import { YearOnYear } from "@/components/analytics";
 import { Headline } from "@/components/headline";
 import { Button } from "@/components/ui/button";
@@ -47,7 +47,7 @@ function VerticalProjects() {
       </div>
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
         <Panel title="Activity by month" hint="By month of commencement." className="min-w-0 xl:col-span-2"><TrendChart projects={list} base={base} /></Panel>
-        <Panel title="Recent updates"><RecentActivity projects={list} verticals={verticals} /></Panel>
+        <Panel title="Latest projects" hint="By start date."><LatestProjects projects={list} verticals={verticals} /></Panel>
       </div>
       <section className="space-y-3">
         <SectionTitle title="Projects" hint="Click a row for the full record." />

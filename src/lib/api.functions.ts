@@ -160,8 +160,8 @@ export const listProjects = createServerFn({ method: "GET" }).handler(async () =
   const { db, requireUser } = await server();
   const me = await requireUser(PROJECT_ROLES);
   return me.role === "vertical_head"
-    ? db()<Project[]>`select * from projects where vertical_id = ${me.vertical_id} order by total_cost desc nulls last, name`
-    : db()<Project[]>`select * from projects order by total_cost desc nulls last, name`;
+    ? db()<Project[]>`select * from projects where vertical_id = ${me.vertical_id} order by start_date desc nulls last, name`
+    : db()<Project[]>`select * from projects order by start_date desc nulls last, name`;
 });
 
 export const getProject = createServerFn({ method: "GET" })

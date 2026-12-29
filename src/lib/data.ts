@@ -87,6 +87,10 @@ export const totals = (ps: Project[]) =>
 export const searchText = (p: Project) =>
   [p.name, p.project_head, p.team_members, p.client_name, ...(p.partner_vendors ?? []).map((v) => v.name)].filter(Boolean).join(" ").toLowerCase();
 
+/** Latest start date first; projects without one come last, then A–Z. The order of every project list. */
+export const byNewest = (a: Pick<Project, "start_date" | "name">, b: Pick<Project, "start_date" | "name">) =>
+  (b.start_date ?? "").localeCompare(a.start_date ?? "") || a.name.localeCompare(b.name);
+
 /** Whole-number percentage, 0 when the base is 0. */
 export const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
 

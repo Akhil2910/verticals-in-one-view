@@ -27,7 +27,7 @@ function AllProjects() {
   const labels = viewLabels(view, verticals);
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow={head ? "My vertical" : "All verticals"} title={labels.length ? "Projects" : "All projects"} description={`${projects.length} project${projects.length === 1 ? "" : "s"}, total cost ${inrCompact(totals(projects).cost)}. Costliest first; click a column to sort by it instead.`}>
+      <PageHeader eyebrow={head ? "My vertical" : "All verticals"} title={labels.length ? "Projects" : "All projects"} description={`${projects.length} project${projects.length === 1 ? "" : "s"}, total cost ${inrCompact(totals(projects).cost)}. Latest start date first; click a column to sort by it instead.`}>
         <Button asChild variant="outline" className="h-9">{head ? <Link to="/app/vertical"><LayoutDashboard className="h-4 w-4" />My vertical</Link> : <Link to="/app/dashboard"><LayoutDashboard className="h-4 w-4" />Dashboard</Link>}</Button>
       </PageHeader>
       {labels.length > 0 && (

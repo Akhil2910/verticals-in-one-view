@@ -60,7 +60,7 @@ export function applyView(projects: Project[], view: ProjectView, verticals: Ver
       (!view.sm || p.start_date?.slice(0, 7) === view.sm) &&
       (!vendor || (p.partner_vendors ?? []).some((x) => clientKey(x.name) === vendor)),
   );
-  // Checked against the filtered list, so the order it arrived in (costliest first) is kept.
+  // Checked against the filtered list, so the order it arrived in (latest start date first) is kept.
   const picked = view.show ? new Set(SHOWS.get(view.show)?.pick(list, verticals)) : null;
   return picked ? list.filter((p) => picked.has(p)) : list;
 }

@@ -67,6 +67,15 @@ export const listProjectFiles = createServerFn({ method: "GET" })
       from project_files where project_id = ${data.projectId} order by kind, created_at`;
   });
 
+/** How many documents and photos each project has. For admins only. */
+export const countProjectFiles = createServerFn({ method: "GET" }).handler(async () => {
+  const { db, requireUser } = await server();
+  await requireUser(["admin"]);
+  return db()<{ project_id: string; documents: number; photos: number }[]>`
+    select p.id as project_id, count(f.id) filter (where f.kind = 'document')::int as documents, count(f.id) filter (where f.kind = 'photo')::int as photos
+    from projects p left join project_files f on f.project_id = p.id group by p.id`;
+});
+
 export const uploadProjectFile = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => {
     if (!(d instanceof FormData)) throw new Error("Expected a file upload.");

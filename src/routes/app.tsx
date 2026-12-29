@@ -1,7 +1,7 @@
 import { createFileRoute, Link, Outlet, redirect, useLocation, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Archive, CalendarClock, ExternalLink, LayoutDashboard, FolderKanban, MonitorPlay, GraduationCap, Layers, List, ListTodo, CalendarCheck, FilePlus2, History, Settings2, Users, FileText, KeyRound, LogOut, Menu, Plus, X } from "lucide-react";
+import { Archive, CalendarClock, ExternalLink, LayoutDashboard, FolderKanban, MonitorPlay, GraduationCap, Layers, List, ListTodo, CalendarCheck, FilePlus2, FileWarning, History, Settings2, Users, FileText, KeyRound, LogOut, Menu, Plus, X } from "lucide-react";
 import { signOut as endSession } from "@/lib/api.functions";
 import { fetchMe, homeFor, projectsQuery, verticalsQuery } from "@/lib/data";
 import { readsProjects } from "@/lib/types";
@@ -100,6 +100,7 @@ function AppLayout() {
         <NavGroup title="Administration">
           <Link to="/app/admin/users" className={linkCls} activeProps={activeCls}><Users className="h-4 w-4" />Manage users</Link>
           <Link to="/app/admin/verticals" className={linkCls} activeProps={activeCls}><Layers className="h-4 w-4" />Manage verticals</Link>
+          <Link to="/app/missing-files" className={linkCls} activeProps={activeCls}><FileWarning className="h-4 w-4" />Missing files</Link>
           <Link to="/app/admin/research" className={linkCls} activeProps={activeCls}><Settings2 className="h-4 w-4" />RA tracker settings</Link>
         </NavGroup>
       )}

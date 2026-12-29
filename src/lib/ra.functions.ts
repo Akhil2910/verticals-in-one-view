@@ -32,7 +32,7 @@ export const raChoices = createServerFn({ method: "GET" }).handler(async () => {
   const [officers, associates, projects] = await Promise.all([
     sql<{ id: string; name: string }[]>`select id, coalesce(full_name, email) as name from users where role::text <> 'research_associate' order by 2`,
     sql<{ id: string; name: string; unit: string }[]>`select p.id, p.name, v.name as unit from ra_people p join verticals v on v.id = p.vertical_id where p.left_on is null or p.left_on >= ${indiaNow().date} order by p.name`,
-    sql<{ id: string; name: string; unit: string }[]>`select p.id, p.name, v.name as unit from projects p join verticals v on v.id = p.vertical_id order by v.name, p.name`,
+    sql<{ id: string; name: string; unit: string }[]>`select p.id, p.name, v.name as unit from projects p join verticals v on v.id = p.vertical_id order by p.start_date desc nulls last, p.name`,
   ]);
   return { officers, associates, projects };
 });

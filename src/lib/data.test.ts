@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { inCrores, inrCompact, inrExact, yetToReceive, progressNotApplicable } from "./data";
+import { byNewest, inCrores, inrCompact, inrExact, yetToReceive, progressNotApplicable } from "./data";
 
 describe("amount yet to be received", () => {
   it("is sanctioned minus received", () => {
@@ -52,5 +52,13 @@ describe("amounts under a ₹ Crores header", () => {
   it("are bare numbers, always in crores", () => {
     expect([203345678, 8425000, 0, null, 450].map((n) => inCrores(n))).toEqual(["20.33", "0.8425", "0", "0", "0.000045"]);
     expect(inCrores(19543217, true)).toBe("1.9543217");
+  });
+});
+
+describe("byNewest", () => {
+  it("puts the latest start date first and projects without one last", () => {
+    const p = (name: string, start_date: string | null) => ({ name, start_date });
+    const list = [p("none", null), p("old", "2024-05-01"), p("b", "2026-11-02"), p("a", "2026-11-02"), p("mid", "2025-12-31")];
+    expect(list.sort(byNewest).map((x) => x.name)).toEqual(["a", "b", "mid", "old", "none"]);
   });
 });

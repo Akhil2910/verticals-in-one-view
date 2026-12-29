@@ -4,7 +4,7 @@ import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { ArrowRight } from "lucide-react";
 import { verticalStyle } from "@/lib/vertical-style";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
-import { fmtDate, inCrores, inr, inrCompact, pct, yetToReceive, type Project, type Vertical } from "@/lib/data";
+import { byNewest, fmtDate, inCrores, inr, inrCompact, pct, yetToReceive, type Project, type Vertical } from "@/lib/data";
 import { SIZE_BANDS, applyView, type ProjectView } from "@/lib/drill";
 import { clientKey, distinctClients, furthestAlong, monthLabel, monthlyTrend } from "@/lib/insights";
 import { Columns } from "./columns";
@@ -104,10 +104,11 @@ export const Key = ({ color, children }: { color: string; children: React.ReactN
 
 const SeeAll = ({ view, n }: { view: ProjectView; n: number }) => <Drill view={view} hover="hover:underline" className="group !inline-flex items-center gap-1 text-xs font-medium text-brand">See all {n}<ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" /></Drill>;
 
-export function RecentActivity({ projects, verticals, n = 6 }: { projects: Project[]; verticals: Vertical[]; n?: number }) {
-  const recent = [...projects].sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, n);
+/** The projects that began most recently. */
+export function LatestProjects({ projects, verticals, n = 6 }: { projects: Project[]; verticals: Vertical[]; n?: number }) {
+  const recent = projects.filter((p) => p.start_date).sort(byNewest).slice(0, n);
   const vName = (id: string) => verticals.find((v) => v.id === id)?.name ?? "—";
-  if (recent.length === 0) return <p className="py-8 text-center text-sm text-muted-foreground">No activity in this view.</p>;
+  if (recent.length === 0) return <p className="py-8 text-center text-sm text-muted-foreground">No project here has a start date.</p>;
   return (
     <ul className="space-y-1">
       {recent.map((p) => (
@@ -116,22 +117,13 @@ export function RecentActivity({ projects, verticals, n = 6 }: { projects: Proje
           <div className="min-w-0 text-sm">
             <Link to="/app/projects/$id" params={{ id: p.id }} className="block truncate font-medium hover:text-primary hover:underline">{p.name}</Link>
             <div className="text-xs text-muted-foreground">
-              {ago(p.updated_at)}{p.updated_by_name ? ` · ${p.updated_by_name}` : ""} · {vName(p.vertical_id)}
+              Started {fmtDate(p.start_date)} · {vName(p.vertical_id)}
             </div>
           </div>
         </li>
       ))}
     </ul>
   );
-}
-
-/** "3 days ago" style, falling back to the date after a month. */
-function ago(isoTime: string) {
-  const days = Math.floor((Date.now() - new Date(isoTime).getTime()) / 86_400_000);
-  if (days <= 0) return "Today";
-  if (days === 1) return "Yesterday";
-  if (days < 30) return `${days} days ago`;
-  return fmtDate(isoTime);
 }
 
 export function Panel({ id, title, hint, action, className = "", children }: { id?: string; title: string; hint?: string; action?: React.ReactNode; className?: string; children: React.ReactNode }) {

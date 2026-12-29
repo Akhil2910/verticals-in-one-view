@@ -6,7 +6,7 @@ import { Headline } from "@/components/headline";
 import { YearOnYear } from "@/components/analytics";
 import { CostByVertical } from "@/components/dashboard-charts";
 import { FilterBar } from "@/components/dashboard-filters";
-import { ClientsPanel, CompletedPanel, Panel, PaymentPanel, ProgressPanel, RecentActivity, SizePanel, TopProjects, TrendChart, VendorsPanel } from "@/components/insights";
+import { ClientsPanel, CompletedPanel, Panel, PaymentPanel, ProgressPanel, LatestProjects, SizePanel, TopProjects, TrendChart, VendorsPanel } from "@/components/insights";
 import { RoomToday } from "@/components/room-today";
 import { VerticalPerformance } from "@/components/vertical-performance";
 import { Button } from "@/components/ui/button";
@@ -90,7 +90,7 @@ function Dashboard() {
           <Button variant="outline" size="sm" onClick={() => setMore((m) => !m)} aria-expanded={more} aria-controls="more-analysis">
             <ChevronDown className={`h-4 w-4 transition ${more ? "rotate-180" : ""}`} />{more ? "Hide detailed analysis" : "Show detailed analysis"}
           </Button>
-          {!more && <p className="text-xs text-muted-foreground">Monthly activity, partner vendors and recent updates.</p>}
+          {!more && <p className="text-xs text-muted-foreground">Monthly activity, partner vendors and latest projects.</p>}
         </div>
         {more && (
           <div id="more-analysis" className="space-y-3">
@@ -99,7 +99,7 @@ function Dashboard() {
             </Panel>
             <div className="grid gap-3 lg:grid-cols-2">
               <Panel title="Partner vendors" hint="By total cost of their projects."><VendorsPanel projects={projects} base={filters} /></Panel>
-              <Panel title="Recent updates" hint="Latest changes by vertical heads."><RecentActivity projects={projects} verticals={verticals} /></Panel>
+              <Panel title="Latest projects" hint="By start date."><LatestProjects projects={projects} verticals={verticals} /></Panel>
             </div>
           </div>
         )}
