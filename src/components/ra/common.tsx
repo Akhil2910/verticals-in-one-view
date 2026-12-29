@@ -125,4 +125,3 @@ export const TargetTag = ({ state }: { state: TargetState }) => <Tag tone={TARGE
 export const targetWord = (state: TargetState) => TARGET[state][0];
 
 export const Empty = ({ children }: { children: React.ReactNode }) => <p className="px-5 py-6 text-center text-sm text-muted-foreground">{children}</p>;
-export const NoRecord = () => <p className="rounded-xl border bg-card px-5 py-8 text-center text-sm">Your login is not linked to a Research Associate record yet. Contact the IT admin.</p>;

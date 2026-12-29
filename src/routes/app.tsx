@@ -81,11 +81,18 @@ function AppLayout() {
       <NavGroup title="Research Associates">
         {isRa ? (
           <>
-            {me.raId && <Link to="/app/research/$id" params={{ id: me.raId }} className={linkCls} activeProps={activeCls}><GraduationCap className="h-4 w-4" />My page</Link>}
-            <Link to="/app/research/tasks" className={linkCls} activeProps={activeCls}><ListTodo className="h-4 w-4" />Tasks</Link>
-            <Link to="/app/research/weekly" className={linkCls} activeProps={activeCls}><CalendarCheck className="h-4 w-4" />Weekly update</Link>
-            <Link to="/app/research/outputs" className={linkCls} activeProps={activeCls}><FilePlus2 className="h-4 w-4" />Publications &amp; outputs</Link>
-            <Link to="/app/research/past" className={linkCls} activeProps={activeCls}><History className="h-4 w-4" />Past work</Link>
+            {me.raId ? (
+              <>
+                <Link to="/app/research/$id" params={{ id: me.raId }} className={linkCls} activeProps={activeCls}><GraduationCap className="h-4 w-4" />My page</Link>
+                <Link to="/app/research/tasks" className={linkCls} activeProps={activeCls}><ListTodo className="h-4 w-4" />Tasks</Link>
+                <Link to="/app/research/weekly" className={linkCls} activeProps={activeCls}><CalendarCheck className="h-4 w-4" />Weekly update</Link>
+                <Link to="/app/research/outputs" className={linkCls} activeProps={activeCls}><FilePlus2 className="h-4 w-4" />Publications &amp; outputs</Link>
+                <Link to="/app/research/past" className={linkCls} activeProps={activeCls}><History className="h-4 w-4" />Past work</Link>
+              </>
+            ) : (
+              <Link to="/app/research" className={linkCls} activeProps={activeCls}><GraduationCap className="h-4 w-4" />Fill in my details</Link>
+            )}
+            <Link to="/app/account" className={linkCls} activeProps={activeCls}><KeyRound className="h-4 w-4" />Change password</Link>
           </>
         ) : (
           <Link to="/app/research" className={linkCls} activeProps={activeCls}><GraduationCap className="h-4 w-4" />{isHead ? "My unit's RAs" : me.role === "reporting_officer" ? "My team" : "RA tracker"}</Link>
