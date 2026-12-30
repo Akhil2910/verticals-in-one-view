@@ -1,7 +1,7 @@
 // Row shapes returned by the server functions (see db/migrations/001_init.sql).
 
-export type Role = "admin" | "official" | "vertical_head" | "reporting_officer" | "research_associate";
-/** Reporting Officers and Research Associates use only their tracker and the conference room. */
+export type Role = "admin" | "official" | "vertical_head" | "reporting_officer" | "research_associate" | "staff";
+/** Everyone else (Reporting Officers, Research Associates, staff) sees no projects beyond the names of their teams' own. */
 export const PROJECT_ROLES: Role[] = ["admin", "official", "vertical_head"];
 export const readsProjects = (r: Role | null) => !!r && PROJECT_ROLES.includes(r);
 

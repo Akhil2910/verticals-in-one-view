@@ -50,7 +50,11 @@ export const outputsOf = (ids: string[]) => db()<RaOutput[]>`
   where o.person_id = any(${ids}::uuid[]) or o.co_person_id = any(${ids}::uuid[])
   order by o.date_submitted desc nulls first, o.created_at desc`;
 
-export const allLeave = () => db()<RaLeave[]>`select id, person_id, from_date, to_date, note from ra_leave order by from_date desc`;
+/** Everyone's leave, and the office holidays (person_id null) from the shared calendar. */
+export const allLeave = () => db()<RaLeave[]>`
+  select id, person_id, from_date, to_date, note from ra_leave
+  union all select id, null, day, day, name from holidays where not optional
+  order by from_date desc`;
 export const scoreVersions = () => db()<ScoreVersion[]>`select applies_from, scores, by_name from ra_score_settings order by applies_from desc`;
 
 type Values = Record<string, unknown>;

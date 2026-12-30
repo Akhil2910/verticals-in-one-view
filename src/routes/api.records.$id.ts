@@ -16,7 +16,7 @@ export const Route = createFileRoute("/api/records/$id")({
         if (!isPublic) {
           const me = await currentUser();
           if (!me) return new Response("Sign in to view this file.", { status: 401 });
-          if (!head || me.role === "vertical_head") return new Response("Not found", { status: 404 });
+          if (!head || !(me.role === "admin" || me.role === "official")) return new Response("Not found", { status: 404 });
         }
         const [f] = await db()<{ file_name: string; mime_type: string; data: Buffer }[]>`select file_name, mime_type, data from records where id = ${params.id}`;
         if (!f) return new Response("Not found", { status: 404 });

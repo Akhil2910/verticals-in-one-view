@@ -27,10 +27,10 @@ const link = z.string().trim().max(2000).nullable().transform((s) => s || null).
 /** Names an RA picks from. Projects are names only: no money or progress. */
 export const raChoices = createServerFn({ method: "GET" }).handler(async () => {
   const { db, requireUser } = await server();
-  await requireUser();
+  await requireUser(["admin", "official", "vertical_head", "reporting_officer", "research_associate"]);
   const sql = db();
   const [officers, associates, projects] = await Promise.all([
-    sql<{ id: string; name: string }[]>`select id, coalesce(full_name, email) as name from users where role::text <> 'research_associate' order by 2`,
+    sql<{ id: string; name: string }[]>`select id, coalesce(full_name, email) as name from users where role::text not in ('research_associate', 'staff') order by 2`,
     sql<{ id: string; name: string; unit: string }[]>`select p.id, p.name, v.name as unit from ra_people p join verticals v on v.id = p.vertical_id where p.left_on is null or p.left_on >= ${indiaNow().date} order by p.name`,
     sql<{ id: string; name: string; unit: string }[]>`select p.id, p.name, v.name as unit from projects p join verticals v on v.id = p.vertical_id order by p.start_date desc nulls last, p.name`,
   ]);

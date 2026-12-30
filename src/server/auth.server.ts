@@ -20,6 +20,9 @@ export type SessionUser = {
   must_change_password: boolean;
   /** Their record in the Research Associate tracker, if they have one. */
   ra_id: string | null;
+  /** Belongs to a team, so a daily report is expected. */
+  in_team: boolean;
+  leads_team: boolean;
 };
 
 /** Stored as `scrypt$<salt hex>$<hash hex>`. */
@@ -74,7 +77,8 @@ export async function currentUser(): Promise<SessionUser | null> {
   const token = getCookie(COOKIE);
   if (!token) return null;
   const [u] = await db()<SessionUser[]>`
-    select u.id, u.email, u.full_name, u.role, u.vertical_id, u.must_change_password, p.id as ra_id
+    select u.id, u.email, u.full_name, u.role, u.vertical_id, u.must_change_password, p.id as ra_id,
+      exists (select 1 from team_members m where m.user_id = u.id) as in_team, exists (select 1 from teams t where t.lead_id = u.id) as leads_team
     from sessions s join users u on u.id = s.user_id left join ra_people p on p.user_id = u.id
     where s.token_hash = ${sha256(token)} and s.expires_at > now()`;
   return u ?? null;

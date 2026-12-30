@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { deleteProject } from "@/lib/api.functions";
 import { PageHeader, ProjectDetail, StatusBadge } from "@/components/projects";
 import { ProjectAttachments } from "@/components/project-attachments";
+import { ProjectHours } from "@/components/work";
 import { ChevronRight, Pencil, Printer, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { projectQuery, verticalsQuery } from "@/lib/data";
@@ -56,6 +57,7 @@ function ViewProject() {
         {canEdit && <Button variant="ghost" className="text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={remove}><Trash2 className="h-4 w-4" />Delete</Button>}
       </PageHeader>
       <ProjectDetail p={p} verticalName={vName} />
+      <ProjectHours projectId={id} />
       <ProjectAttachments projectId={id} canEdit={canEdit} />
     </div>
   );

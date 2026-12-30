@@ -8,6 +8,7 @@ import postgres from "postgres";
 const TABLES = [
   "verticals", "users", "projects", "project_files", "records", "room_bookings",
   "ra_people", "ra_leave", "ra_files", "ra_tasks", "ra_task_months", "ra_updates", "ra_weeks", "ra_outputs", "ra_corrections", "ra_past_work", "ra_score_settings", "ra_log",
+  "teams", "team_members", "team_projects", "day_reports", "day_entries", "holidays",
 ];
 
 const url = process.env.DATABASE_URL;

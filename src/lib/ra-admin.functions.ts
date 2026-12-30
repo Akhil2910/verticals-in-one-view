@@ -15,7 +15,7 @@ export const getRaAdmin = createServerFn({ method: "GET" }).handler(async () => 
   await requireUser(["admin"]);
   const [people, leave, scores, officers, waiting] = await Promise.all([
     allPeople(), allLeave(), scoreVersions(),
-    db()<{ id: string; name: string; email: string }[]>`select id, coalesce(full_name, email) as name, email from users where role::text <> 'research_associate' order by 2`,
+    db()<{ id: string; name: string; email: string }[]>`select id, coalesce(full_name, email) as name, email from users where role::text not in ('research_associate', 'staff') order by 2`,
     // Logins whose owner has not filled in their details yet.
     db()<{ id: string; name: string; email: string; designation: "RA" | "SRA" | null }[]>`
       select u.id, coalesce(u.full_name, u.email) as name, u.email, u.ra_designation as designation from users u
@@ -161,7 +161,7 @@ export const importPeople = createServerFn({ method: "POST" })
   });
 
 export const addLeave = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => z.object({ person_id: id.nullable(), from_date: date, to_date: date, note: optional(200) }).refine((l) => l.to_date >= l.from_date, "The last day is before the first.").parse(d))
+  .inputValidator((d: unknown) => z.object({ person_id: id, from_date: date, to_date: date, note: optional(200) }).refine((l) => l.to_date >= l.from_date, "The last day is before the first.").parse(d))
   .handler(async ({ data }) => {
     const { db, requireUser } = await server();
     await requireUser(["admin"]);

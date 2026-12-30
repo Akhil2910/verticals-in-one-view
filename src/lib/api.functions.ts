@@ -69,7 +69,7 @@ export const getMe = createServerFn({ method: "GET" }).handler(async (): Promise
   const { currentUser } = await server();
   const u = await currentUser();
   if (!u) return null;
-  return { userId: u.id, email: u.email, role: u.role, verticalId: u.vertical_id, name: u.full_name ?? u.email, mustChangePassword: u.must_change_password, raId: u.ra_id };
+  return { userId: u.id, email: u.email, role: u.role, verticalId: u.vertical_id, name: u.full_name ?? u.email, mustChangePassword: u.must_change_password, raId: u.ra_id, inTeam: u.in_team, leadsTeam: u.leads_team };
 });
 
 export const signIn = createServerFn({ method: "POST" })

@@ -1,0 +1,220 @@
+// Teams, daily work done reports and holidays. People write only their own reports; who reads
+// them is `seesTeam` in ./work, and a lead reads only from the day a person joined the team.
+import { queryOptions } from "@tanstack/react-query";
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { addDays, indiaNow } from "./room";
+import { monthPeriod } from "./ra";
+import { PROJECT_ROLES } from "./types";
+import { DAY_KINDS, draftProblem, editsTeam, makesTeams, MAX_LINES, seesTeam } from "./work";
+
+const server = async () => ({ ...(await import("@/server/db.server")), ...(await import("@/server/auth.server")), ...(await import("@/server/work.server")) });
+
+const id = z.string().uuid();
+const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((s) => !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().startsWith(s), "Enter a date.");
+const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
+
+// ---------- My daily report ----------
+
+export const getMyMonth = createServerFn({ method: "GET" })
+  .inputValidator((d: unknown) => z.object({ month }).parse(d))
+  .handler(async ({ data }) => {
+    const { db, requireUser, allTeams, reportsOf, holidaysIn } = await server();
+    const me = await requireUser();
+    const p = monthPeriod(data.month);
+    const mine = (await allTeams()).filter((t) => t.members.some((m) => m.id === me.id));
+    const today = indiaNow().date;
+    const [reports, holidays, last] = await Promise.all([
+      reportsOf([me.id], p.from, p.to),
+      holidaysIn(p.from, p.to),
+      // The newest earlier working report, for "copy from last time".
+      db()<{ day: string }[]>`select day from day_reports where user_id = ${me.id} and kind <> 'Leave' and day < ${today} order by day desc limit 1`,
+    ]);
+    const lastReport = last[0] ? (await reportsOf([me.id], last[0].day, last[0].day))[0] : undefined;
+    const projects = [...new Map(mine.flatMap((t) => t.projects).map((x) => [x.id, x])).values()].sort((a, b) => a.name.localeCompare(b.name));
+    const since = mine.flatMap((t) => t.members.filter((m) => m.id === me.id).map((m) => m.since)).sort()[0] ?? null;
+    return { today, reports, holidays, projects, since, last: lastReport ?? null, teams: mine.map((t) => ({ name: t.name, lead: t.lead, vertical: t.vertical })) };
+  });
+export const myMonthQuery = (m: string) => queryOptions({ queryKey: ["work", "mine", m], queryFn: () => getMyMonth({ data: { month: m } }) });
+
+export const saveDay = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        day: date,
+        kind: z.enum(DAY_KINDS),
+        problem: z.string().trim().max(1000).nullable().transform((s) => s || null),
+        entries: z.array(z.object({ project_id: id.nullable(), work: z.string().trim().max(1000), hours: z.number(), done: z.boolean() })).max(MAX_LINES),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { db, requireUser, allTeams } = await server();
+    const me = await requireUser();
+    const wrong = draftProblem(data, indiaNow().date);
+    if (wrong) throw new Error(wrong);
+    const entries = data.kind === "Leave" ? [] : data.entries;
+    const names = new Map((await allTeams()).filter((t) => t.members.some((m) => m.id === me.id)).flatMap((t) => t.projects).map((p) => [p.id, p.name]));
+    await db().begin(async (tx) => {
+      const [r] = await tx<{ id: string }[]>`
+        insert into day_reports (user_id, user_name, day, kind, problem) values (${me.id}, ${me.full_name ?? me.email}, ${data.day}, ${data.kind}, ${data.problem})
+        on conflict (user_id, day) do update set kind = excluded.kind, problem = excluded.problem, user_name = excluded.user_name, updated_at = now() returning id`;
+      // A project already on this report stays allowed after the person leaves its team.
+      for (const e of await tx<{ project_id: string; project_name: string }[]>`select project_id, project_name from day_entries where report_id = ${r!.id} and project_id is not null`)
+        if (!names.has(e.project_id)) names.set(e.project_id, e.project_name);
+      if (entries.some((e) => e.project_id && !names.has(e.project_id))) throw new Error("Choose a project of your own team, or “Other office work”.");
+      await tx`delete from day_entries where report_id = ${r!.id}`;
+      if (entries.length)
+        await tx`insert into day_entries ${tx(entries.map((e, i) => ({ report_id: r!.id, position: i, project_id: e.project_id, project_name: e.project_id ? names.get(e.project_id)! : null, work: e.work, hours: e.hours, done: e.done })))}`;
+    });
+    return { ok: true };
+  });
+
+// ---------- Team reports ----------
+
+/** Everyone whose reports the caller may read, with that day's report and the days missed in the last month. */
+export const getTeamDay = createServerFn({ method: "GET" })
+  .inputValidator((d: unknown) => z.object({ day: date }).parse(d))
+  .handler(async ({ data }) => {
+    const { requireUser, readable, reportsOf, holidaysIn } = await server();
+    const me = await requireUser();
+    const { teams, people } = await readable(me);
+    const from = addDays(data.day, -30);
+    const [all, holidays] = await Promise.all([reportsOf(people.map((p) => p.id), from, data.day), holidaysIn(from, data.day)]);
+    const reports = all.filter((r) => r.day >= people.find((p) => p.id === r.user_id)!.since);
+    return { today: indiaNow().date, from, people, teams: teams.map((t) => ({ id: t.id, name: t.name })), reports, holidays };
+  });
+export const teamDayQuery = (day: string) => queryOptions({ queryKey: ["work", "team", day], queryFn: () => getTeamDay({ data: { day } }) });
+
+export const getPersonMonth = createServerFn({ method: "GET" })
+  .inputValidator((d: unknown) => z.object({ user_id: id, month }).parse(d))
+  .handler(async ({ data }) => {
+    const { requireUser, readable, reportsOf, holidaysIn } = await server();
+    const me = await requireUser();
+    const person = (await readable(me)).people.find((p) => p.id === data.user_id);
+    if (!person) throw new Error("Person not found.");
+    const p = monthPeriod(data.month);
+    const [reports, holidays] = await Promise.all([reportsOf([person.id], p.from > person.since ? p.from : person.since, p.to), holidaysIn(p.from, p.to)]);
+    return { today: indiaNow().date, person, reports, holidays };
+  });
+export const personMonthQuery = (user_id: string, m: string) => queryOptions({ queryKey: ["work", "person", user_id, m], queryFn: () => getPersonMonth({ data: { user_id, month: m } }) });
+
+/** Hours reported on one project, by person: for whoever can open the project. */
+export const getProjectHours = createServerFn({ method: "GET" })
+  .inputValidator((d: unknown) => z.object({ project_id: id }).parse(d))
+  .handler(async ({ data }) => {
+    const { db, requireUser } = await server();
+    const me = await requireUser(PROJECT_ROLES);
+    const [p] = await db()<{ vertical_id: string }[]>`select vertical_id from projects where id = ${data.project_id}`;
+    if (!p || (me.role === "vertical_head" && p.vertical_id !== me.vertical_id)) throw new Error("Project not found.");
+    return db()<{ name: string; hours: number; last: string }[]>`
+      select r.user_name as name, sum(e.hours) as hours, max(r.day) as last from day_entries e join day_reports r on r.id = e.report_id
+      where e.project_id = ${data.project_id} group by coalesce(r.user_id::text, r.user_name), r.user_name order by 2 desc`;
+  });
+
+// ---------- Teams ----------
+
+export const getTeams = createServerFn({ method: "GET" }).handler(async () => {
+  const { db, requireUser, allTeams } = await server();
+  const me = await requireUser();
+  const teams = (await allTeams()).filter((t) => seesTeam(me, t));
+  if (!teams.length && !makesTeams(me.role) && me.role !== "official") throw new Error("You don't lead a team.");
+  const [people, projects] = await Promise.all([
+    db()<{ id: string; name: string; role: string }[]>`select id, coalesce(full_name, email) as name, role::text as role from users order by 2`,
+    db()<{ id: string; name: string; vertical_id: string }[]>`select id, name, vertical_id from projects order by name`,
+  ]);
+  // Names only, and only of projects the caller could give to one of these teams.
+  const own = new Set([...teams.map((t) => t.vertical_id), me.role === "vertical_head" ? me.vertical_id : null]);
+  return { teams: teams.map((t) => ({ ...t, canEdit: editsTeam(me, t) })), people, projects: me.role === "admin" ? projects : projects.filter((p) => own.has(p.vertical_id)) };
+});
+export const teamsQuery = queryOptions({ queryKey: ["work", "teams"], queryFn: () => getTeams() });
+
+export const saveTeam = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    z
+      .object({ id: id.nullable(), name: z.string().trim().min(1, "Enter the team's name.").max(120), lead_id: id.nullable(), vertical_id: id.nullable(), members: z.array(id).max(300), projects: z.array(id).max(300) })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { db, requireUser, allTeams } = await server();
+    const me = await requireUser();
+    const was = data.id ? (await allTeams()).find((t) => t.id === data.id) : undefined;
+    if (data.id && (!was || !seesTeam(me, was))) throw new Error("Team not found.");
+    if (was ? !editsTeam(me, was) : !makesTeams(me.role)) throw new Error("You don't have permission to do this.");
+    // A lead changes the name, members and projects; naming the lead is for admins and vertical heads.
+    const vertical_id = me.role === "admin" ? data.vertical_id : me.role === "vertical_head" && (!was || was.vertical_id === me.vertical_id) ? me.vertical_id : was!.vertical_id;
+    const lead_id = makesTeams(me.role) ? data.lead_id : was!.lead_id;
+    if (!lead_id) throw new Error("Choose who leads the team.");
+    const members = [...new Set(data.members)];
+    const projects = [...new Set(data.projects)];
+    try {
+      await db().begin(async (tx) => {
+        if (me.role !== "admin") {
+          const had = new Set(was?.projects.map((p) => p.id));
+          const added = projects.filter((p) => !had.has(p));
+          const [ok] = added.length ? await tx<{ n: number }[]>`select count(*)::int as n from projects where id = any(${added}::uuid[]) and vertical_id = ${vertical_id}` : [{ n: 0 }];
+          if (ok!.n !== added.length) throw new Error("Choose projects of the team's own vertical.");
+        }
+        const team = { name: data.name, lead_id, vertical_id };
+        const [t] = was ? await tx<{ id: string }[]>`update teams set ${tx(team)} where id = ${was.id} returning id` : await tx<{ id: string }[]>`insert into teams ${tx(team)} returning id`;
+        await tx`delete from team_members where team_id = ${t!.id} and user_id <> all(${members}::uuid[])`;
+        // Members who stay keep the day they joined.
+        if (members.length) await tx`insert into team_members ${tx(members.map((user_id) => ({ team_id: t!.id, user_id, since: indiaNow().date })))} on conflict do nothing`;
+        await tx`delete from team_projects where team_id = ${t!.id} and project_id <> all(${projects}::uuid[])`;
+        if (projects.length) await tx`insert into team_projects ${tx(projects.map((project_id) => ({ team_id: t!.id, project_id })))} on conflict do nothing`;
+      });
+    } catch (e) {
+      const code = (e as { code?: string }).code;
+      if (code === "23505") throw new Error("There is already a team with this name.");
+      if (code === "23503") throw new Error("A person or project chosen here no longer exists. Reload the page and try again.");
+      throw e;
+    }
+    return { ok: true };
+  });
+
+export const deleteTeam = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ id }).parse(d))
+  .handler(async ({ data }) => {
+    const { db, requireUser, allTeams } = await server();
+    const me = await requireUser(["admin", "vertical_head"]);
+    const team = (await allTeams()).find((t) => t.id === data.id);
+    if (!team || !editsTeam(me, team)) throw new Error("Team not found.");
+    await db()`delete from teams where id = ${team.id}`;
+    return { ok: true };
+  });
+
+// ---------- Holidays ----------
+
+export const listHolidays = createServerFn({ method: "GET" })
+  .inputValidator((d: unknown) => z.object({ year: z.string().regex(/^\d{4}$/) }).parse(d))
+  .handler(async ({ data }) => {
+    const { requireUser, holidaysIn } = await server();
+    await requireUser();
+    return holidaysIn(`${data.year}-01-01`, `${data.year}-12-31`);
+  });
+export const holidaysQuery = (year: string) => queryOptions({ queryKey: ["work", "holidays", year], queryFn: () => listHolidays({ data: { year } }) });
+
+export const saveHoliday = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ id: id.nullable(), day: date, name: z.string().trim().min(1, "Enter the holiday's name.").max(120), optional: z.boolean() }).parse(d))
+  .handler(async ({ data: { id: old, ...h } }) => {
+    const { db, requireUser } = await server();
+    await requireUser(["admin"]);
+    try {
+      if (old) await db()`update holidays set ${db()(h)} where id = ${old}`;
+      else await db()`insert into holidays ${db()(h)}`;
+    } catch (e) {
+      if ((e as { code?: string }).code === "23505") throw new Error("That holiday is already on this day.");
+      throw e;
+    }
+    return { ok: true };
+  });
+
+export const deleteHoliday = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ id }).parse(d))
+  .handler(async ({ data }) => {
+    const { db, requireUser } = await server();
+    await requireUser(["admin"]);
+    await db()`delete from holidays where id = ${data.id}`;
+    return { ok: true };
+  });
+

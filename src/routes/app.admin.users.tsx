@@ -21,6 +21,7 @@ const ROLES: { v: Role; l: string }[] = [
   { v: "vertical_head", l: "Vertical Head" },
   { v: "official", l: "Official (view only)" },
   { v: "reporting_officer", l: "Reporting Officer (RA tracker)" },
+  { v: "staff", l: "Staff (daily report)" },
   { v: "admin", l: "Admin" },
 ];
 const sel = "h-9 w-full rounded-md border border-input bg-background px-2 text-sm";

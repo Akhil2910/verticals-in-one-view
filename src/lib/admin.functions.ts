@@ -5,7 +5,7 @@ import type { Role } from "./types";
 // Loaded inside handlers so the server-only modules never reach the browser bundle.
 const server = async () => ({ ...(await import("@/server/db.server")), ...(await import("@/server/auth.server")) });
 
-const roleEnum = z.enum(["admin", "official", "vertical_head", "reporting_officer", "research_associate"]);
+const roleEnum = z.enum(["admin", "official", "vertical_head", "reporting_officer", "research_associate", "staff"]);
 
 export const listUsers = createServerFn({ method: "GET" }).handler(async () => {
   const { db, requireUser } = await server();

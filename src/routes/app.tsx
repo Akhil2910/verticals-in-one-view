@@ -1,7 +1,7 @@
 import { createFileRoute, Link, Outlet, redirect, useLocation, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Archive, CalendarClock, ExternalLink, LayoutDashboard, FolderKanban, MonitorPlay, GraduationCap, Layers, List, ListTodo, CalendarCheck, FilePlus2, FileWarning, History, Settings2, Users, FileText, KeyRound, LogOut, Menu, Plus, X } from "lucide-react";
+import { Archive, CalendarClock, CalendarDays, ClipboardList, NotebookPen, UsersRound, ExternalLink, LayoutDashboard, FolderKanban, MonitorPlay, GraduationCap, Layers, List, ListTodo, CalendarCheck, FilePlus2, FileWarning, History, Settings2, Users, FileText, KeyRound, LogOut, Menu, Plus, X } from "lucide-react";
 import { signOut as endSession } from "@/lib/api.functions";
 import { fetchMe, homeFor, projectsQuery, verticalsQuery } from "@/lib/data";
 import { readsProjects } from "@/lib/types";
@@ -15,8 +15,9 @@ export const Route = createFileRoute("/app")({
     if (!me || !me.role) throw redirect({ to: "/", search: { next: location.href } });
     // Accounts with a temporary password must pick their own before doing anything else.
     if (me.mustChangePassword && location.pathname !== "/app/account") throw redirect({ to: "/app/account" });
-    // Reporting Officers and Research Associates have the tracker, the room and their account, nothing else.
-    if (!readsProjects(me.role) && !/^\/app\/(research|room|account)(\/|$)/.test(location.pathname)) throw redirect({ to: homeFor(me.role) });
+    // Reporting Officers, Research Associates and staff have only the pages named here.
+    const pages = me.role === "staff" ? /^\/app\/(day|team-reports|teams|room|account)(\/|$)/ : /^\/app\/(research|day|team-reports|teams|room|account)(\/|$)/;
+    if (!readsProjects(me.role) && !pages.test(location.pathname)) throw redirect({ to: homeFor(me.role) });
     return { me };
   },
   component: AppLayout,
@@ -58,7 +59,9 @@ function AppLayout() {
   const countFor = (id: string) => projects.data?.filter((p) => p.vertical_id === id).length ?? 0;
 
   const isRa = me.role === "research_associate";
-  const roleLabel = me.role === "admin" ? "Administrator" : me.role === "official" ? "Official" : me.role === "reporting_officer" ? "Reporting Officer" : isRa ? "Research Associate" : "Vertical Head";
+  const roleLabel = me.role === "admin" ? "Administrator" : me.role === "official" ? "Official" : me.role === "reporting_officer" ? "Reporting Officer" : isRa ? "Research Associate" : me.role === "staff" ? "Staff" : "Vertical Head";
+  const isStaff = me.role === "staff";
+  const seesTeams = me.leadsTeam || readsProjects(me.role);
   const initials = (me.name ?? "U").split(" ").map((s: string) => s[0]).join("").slice(0, 2).toUpperCase();
 
   const isHead = me.role === "vertical_head";
@@ -78,7 +81,12 @@ function AppLayout() {
         {!isHead && <Link to="/app/projects" activeOptions={{ exact: true, includeSearch: false }} className={linkCls} activeProps={activeCls}><List className="h-4 w-4" />All projects</Link>}
         <Link to="/app/report" className={linkCls} activeProps={activeCls}><FileText className="h-4 w-4" />Project reports</Link>
       </NavGroup>}
-      <NavGroup title="Research Associates">
+      {(isStaff || me.inTeam || seesTeams) && <NavGroup title="Daily work">
+        {(isStaff || me.inTeam) && <Link to="/app/day" className={linkCls} activeProps={activeCls}><NotebookPen className="h-4 w-4" />My daily report</Link>}
+        {seesTeams && <Link to="/app/team-reports" className={linkCls} activeProps={activeCls}><ClipboardList className="h-4 w-4" />Team reports</Link>}
+        {seesTeams && <Link to="/app/teams" className={linkCls} activeProps={activeCls}><UsersRound className="h-4 w-4" />Teams</Link>}
+      </NavGroup>}
+      {!isStaff && <NavGroup title="Research Associates">
         {isRa ? (
           <>
             {me.raId ? (
@@ -97,7 +105,7 @@ function AppLayout() {
         ) : (
           <Link to="/app/research" className={linkCls} activeProps={activeCls}><GraduationCap className="h-4 w-4" />{isHead ? "My unit's RAs" : me.role === "reporting_officer" ? "My team" : "RA tracker"}</Link>
         )}
-      </NavGroup>
+      </NavGroup>}
       <NavGroup title="Institute">
         <Link to="/app/room" className={linkCls} activeProps={activeCls}><CalendarClock className="h-4 w-4" />Conference room</Link>
         {showVerticals && <Link to="/app/records" className={linkCls} activeProps={activeCls}><Archive className="h-4 w-4" />Audits &amp; reports</Link>}
@@ -107,6 +115,7 @@ function AppLayout() {
         <NavGroup title="Administration">
           <Link to="/app/admin/users" className={linkCls} activeProps={activeCls}><Users className="h-4 w-4" />Manage users</Link>
           <Link to="/app/admin/verticals" className={linkCls} activeProps={activeCls}><Layers className="h-4 w-4" />Manage verticals</Link>
+          <Link to="/app/admin/calendar" className={linkCls} activeProps={activeCls}><CalendarDays className="h-4 w-4" />Holiday calendar</Link>
           <Link to="/app/missing-files" className={linkCls} activeProps={activeCls}><FileWarning className="h-4 w-4" />Missing files</Link>
           <Link to="/app/admin/research" className={linkCls} activeProps={activeCls}><Settings2 className="h-4 w-4" />RA tracker settings</Link>
         </NavGroup>

@@ -8,7 +8,7 @@ import { docIcon, fileSize, FileViewer } from "@/components/file-viewer";
 import { PageHeader } from "@/components/projects";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { fmtDate } from "@/lib/data";
+import { fmtDate, homeFor } from "@/lib/data";
 import { MAX_FILE_MB } from "@/lib/files.functions";
 import { previewKind } from "@/lib/preview";
 import { deleteRecord, listRecords, MAX_LIVE_PHOTO_MB, uploadRecord } from "@/lib/records.functions";
@@ -31,7 +31,7 @@ const details = (r: LibraryRecord) => `${fmtDate(r.record_date ?? r.created_at)}
 export const Route = createFileRoute("/app/records")({
   head: () => ({ meta: [{ title: "Audits & reports · Program Monitoring Center" }] }),
   beforeLoad: ({ context }) => {
-    if (context.me.role === "vertical_head") throw redirect({ to: "/app/vertical" });
+    if (context.me.role !== "admin" && context.me.role !== "official") throw redirect({ to: homeFor(context.me.role) });
   },
   loader: ({ context }) => context.queryClient.ensureQueryData(recordsQuery),
   component: Records,

@@ -1,4 +1,4 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -37,9 +37,9 @@ function Settings() {
   const [logins, setLogins] = useState<Login[]>([]);
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="Administration" title="RA tracker settings" description="Names, units, Reporting Officers, leave, holidays and publication scores." />
+      <PageHeader eyebrow="Administration" title="RA tracker settings" description="Names, units, Reporting Officers, leave and publication scores." />
       <Tabs defaultValue="people">
-        <TabsList><TabsTrigger value="people">People</TabsTrigger><TabsTrigger value="leave">Leave &amp; holidays</TabsTrigger><TabsTrigger value="scores">Scores</TabsTrigger></TabsList>
+        <TabsList><TabsTrigger value="people">People</TabsTrigger><TabsTrigger value="leave">Leave</TabsTrigger><TabsTrigger value="scores">Scores</TabsTrigger></TabsList>
         <TabsContent value="people" className="space-y-4 pt-3">
           <div className="flex flex-wrap gap-2"><Button onClick={() => setAdding(true)}><Plus className="h-4 w-4" />Add a person</Button><Button variant="outline" onClick={() => setImporting(true)}><Upload className="h-4 w-4" />Load from Excel</Button></div>
           <p className="text-sm text-muted-foreground">Reporting Officers need a login first. Make it under Manage users, with the role Reporting Officer, Vertical Head or Official.</p>
@@ -68,7 +68,7 @@ function Settings() {
             </table>
           </div>
         </TabsContent>
-        <TabsContent value="leave" className="pt-3"><Leave people={data.people} leave={data.leave} /></TabsContent>
+        <TabsContent value="leave" className="pt-3"><Leave people={data.people} leave={data.leave.filter((l) => l.person_id)} /></TabsContent>
         <TabsContent value="scores" className="pt-3"><Scores key={data.scores[0]?.applies_from ?? "default"} current={data.scores[0]?.scores ?? DEFAULT_SCORES} since={data.scores[0]} /></TabsContent>
       </Tabs>
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}><DialogContent className="max-h-[92dvh] overflow-y-auto">{editing && <PersonForm p={editing} verticals={verticals} officers={data.officers} onDone={(l) => { setEditing(null); if (l) setLogins([l]); }} />}</DialogContent></Dialog>
@@ -199,7 +199,7 @@ function Leave({ people, leave }: { people: RaPerson[]; leave: { id: string; per
   async function add(e: React.FormEvent) {
     e.preventDefault();
     try {
-      await addLeave({ data: { ...f, person_id: f.person_id || null, to_date: f.to_date || f.from_date } });
+      await addLeave({ data: { ...f, person_id: f.person_id, to_date: f.to_date || f.from_date } });
       setF({ ...f, from_date: "", to_date: "", note: "" });
       toast.success("Added");
       await refresh();
@@ -212,18 +212,18 @@ function Leave({ people, leave }: { people: RaPerson[]; leave: { id: string; per
   return (
     <div className="space-y-4">
       <form onSubmit={add} className={`${card} grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1.4fr_auto] lg:items-end`}>
-        <Labelled label="Who" required><select className={selectCls} value={f.person_id} onChange={(e) => setF({ ...f, person_id: e.target.value })}><option value="">Everyone (holiday)</option>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Labelled>
+        <Labelled label="Who" required><select required className={selectCls} value={f.person_id} onChange={(e) => setF({ ...f, person_id: e.target.value })}><option value="">Choose</option>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Labelled>
         <Labelled label="From" required><Input type="date" required value={f.from_date} onChange={(e) => setF({ ...f, from_date: e.target.value })} /></Labelled>
         <Labelled label="To"><Input type="date" min={f.from_date} value={f.to_date} onChange={(e) => setF({ ...f, to_date: e.target.value })} /></Labelled>
-        <Labelled label="Note"><Input maxLength={200} placeholder="e.g. Republic Day" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></Labelled>
+        <Labelled label="Note"><Input maxLength={200} placeholder="e.g. Earned leave" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></Labelled>
         <Button><Plus className="h-4 w-4" />Add</Button>
       </form>
-      <p className="text-sm text-muted-foreground">Saturdays and Sundays are already left out of available days.</p>
+      <p className="text-sm text-muted-foreground">Saturdays, Sundays and the holidays in the <Link to="/app/admin/calendar" className="font-medium text-brand hover:underline">holiday calendar</Link> are already left out of available days.</p>
       <ul className={`${card} divide-y text-sm`}>
-        {!leave.length && <Empty>No leave or holidays yet.</Empty>}
+        {!leave.length && <Empty>No leave yet.</Empty>}
         {leave.map((l) => (
           <li key={l.id} className="flex flex-wrap items-center gap-3 px-5 py-2.5">
-            <span className="w-48 font-medium">{l.person_id ? people.find((p) => p.id === l.person_id)?.name : "Holiday"}</span>
+            <span className="w-48 font-medium">{people.find((p) => p.id === l.person_id)?.name}</span>
             <span className="flex-1">{fmtDate(l.from_date)}{l.to_date !== l.from_date && ` to ${fmtDate(l.to_date)}`}{l.note && <span className="text-muted-foreground">, {l.note}</span>}</span>
             <Button variant="ghost" size="icon" aria-label="Delete" onClick={() => remove(l.id)}><Trash2 className="h-4 w-4" /></Button>
           </li>

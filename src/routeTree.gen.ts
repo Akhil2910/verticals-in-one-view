@@ -15,14 +15,18 @@ import { Route as LiveRouteImport } from './routes/live'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as AppAccountRouteImport } from './routes/app.account'
 import { Route as AppDashboardRouteImport } from './routes/app.dashboard'
+import { Route as AppDayRouteImport } from './routes/app.day'
 import { Route as AppMissingFilesRouteImport } from './routes/app.missing-files'
 import { Route as AppRecordsRouteImport } from './routes/app.records'
 import { Route as AppReportRouteImport } from './routes/app.report'
 import { Route as AppRoomRouteImport } from './routes/app.room'
+import { Route as AppTeamReportsRouteImport } from './routes/app.team-reports'
+import { Route as AppTeamsRouteImport } from './routes/app.teams'
 import { Route as AppVerticalRouteImport } from './routes/app.vertical'
 import { Route as ApiFilesIdRouteImport } from './routes/api.files.$id'
 import { Route as ApiRaFilesIdRouteImport } from './routes/api.ra-files.$id'
 import { Route as ApiRecordsIdRouteImport } from './routes/api.records.$id'
+import { Route as AppAdminCalendarRouteImport } from './routes/app.admin.calendar'
 import { Route as AppAdminResearchRouteImport } from './routes/app.admin.research'
 import { Route as AppAdminUsersRouteImport } from './routes/app.admin.users'
 import { Route as AppAdminVerticalsRouteImport } from './routes/app.admin.verticals'
@@ -70,6 +74,11 @@ const AppDashboardRoute = AppDashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => AppRoute,
 } as any)
+const AppDayRoute = AppDayRouteImport.update({
+  id: '/day',
+  path: '/day',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppMissingFilesRoute = AppMissingFilesRouteImport.update({
   id: '/missing-files',
   path: '/missing-files',
@@ -88,6 +97,16 @@ const AppReportRoute = AppReportRouteImport.update({
 const AppRoomRoute = AppRoomRouteImport.update({
   id: '/room',
   path: '/room',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTeamReportsRoute = AppTeamReportsRouteImport.update({
+  id: '/team-reports',
+  path: '/team-reports',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTeamsRoute = AppTeamsRouteImport.update({
+  id: '/teams',
+  path: '/teams',
   getParentRoute: () => AppRoute,
 } as any)
 const AppVerticalRoute = AppVerticalRouteImport.update({
@@ -109,6 +128,11 @@ const ApiRecordsIdRoute = ApiRecordsIdRouteImport.update({
   id: '/api/records/$id',
   path: '/api/records/$id',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AppAdminCalendarRoute = AppAdminCalendarRouteImport.update({
+  id: '/admin/calendar',
+  path: '/admin/calendar',
+  getParentRoute: () => AppRoute,
 } as any)
 const AppAdminResearchRoute = AppAdminResearchRouteImport.update({
   id: '/admin/research',
@@ -198,14 +222,18 @@ export interface FileRoutesByFullPath {
   '/setup': typeof SetupRoute
   '/app/account': typeof AppAccountRoute
   '/app/dashboard': typeof AppDashboardRoute
+  '/app/day': typeof AppDayRoute
   '/app/missing-files': typeof AppMissingFilesRoute
   '/app/records': typeof AppRecordsRoute
   '/app/report': typeof AppReportRoute
   '/app/room': typeof AppRoomRoute
+  '/app/team-reports': typeof AppTeamReportsRoute
+  '/app/teams': typeof AppTeamsRoute
   '/app/vertical': typeof AppVerticalRoute
   '/api/files/$id': typeof ApiFilesIdRoute
   '/api/ra-files/$id': typeof ApiRaFilesIdRoute
   '/api/records/$id': typeof ApiRecordsIdRoute
+  '/app/admin/calendar': typeof AppAdminCalendarRoute
   '/app/admin/research': typeof AppAdminResearchRoute
   '/app/admin/users': typeof AppAdminUsersRoute
   '/app/admin/verticals': typeof AppAdminVerticalsRoute
@@ -230,14 +258,18 @@ export interface FileRoutesByTo {
   '/setup': typeof SetupRoute
   '/app/account': typeof AppAccountRoute
   '/app/dashboard': typeof AppDashboardRoute
+  '/app/day': typeof AppDayRoute
   '/app/missing-files': typeof AppMissingFilesRoute
   '/app/records': typeof AppRecordsRoute
   '/app/report': typeof AppReportRoute
   '/app/room': typeof AppRoomRoute
+  '/app/team-reports': typeof AppTeamReportsRoute
+  '/app/teams': typeof AppTeamsRoute
   '/app/vertical': typeof AppVerticalRoute
   '/api/files/$id': typeof ApiFilesIdRoute
   '/api/ra-files/$id': typeof ApiRaFilesIdRoute
   '/api/records/$id': typeof ApiRecordsIdRoute
+  '/app/admin/calendar': typeof AppAdminCalendarRoute
   '/app/admin/research': typeof AppAdminResearchRoute
   '/app/admin/users': typeof AppAdminUsersRoute
   '/app/admin/verticals': typeof AppAdminVerticalsRoute
@@ -263,14 +295,18 @@ export interface FileRoutesById {
   '/setup': typeof SetupRoute
   '/app/account': typeof AppAccountRoute
   '/app/dashboard': typeof AppDashboardRoute
+  '/app/day': typeof AppDayRoute
   '/app/missing-files': typeof AppMissingFilesRoute
   '/app/records': typeof AppRecordsRoute
   '/app/report': typeof AppReportRoute
   '/app/room': typeof AppRoomRoute
+  '/app/team-reports': typeof AppTeamReportsRoute
+  '/app/teams': typeof AppTeamsRoute
   '/app/vertical': typeof AppVerticalRoute
   '/api/files/$id': typeof ApiFilesIdRoute
   '/api/ra-files/$id': typeof ApiRaFilesIdRoute
   '/api/records/$id': typeof ApiRecordsIdRoute
+  '/app/admin/calendar': typeof AppAdminCalendarRoute
   '/app/admin/research': typeof AppAdminResearchRoute
   '/app/admin/users': typeof AppAdminUsersRoute
   '/app/admin/verticals': typeof AppAdminVerticalsRoute
@@ -297,14 +333,18 @@ export interface FileRouteTypes {
     | '/setup'
     | '/app/account'
     | '/app/dashboard'
+    | '/app/day'
     | '/app/missing-files'
     | '/app/records'
     | '/app/report'
     | '/app/room'
+    | '/app/team-reports'
+    | '/app/teams'
     | '/app/vertical'
     | '/api/files/$id'
     | '/api/ra-files/$id'
     | '/api/records/$id'
+    | '/app/admin/calendar'
     | '/app/admin/research'
     | '/app/admin/users'
     | '/app/admin/verticals'
@@ -329,14 +369,18 @@ export interface FileRouteTypes {
     | '/setup'
     | '/app/account'
     | '/app/dashboard'
+    | '/app/day'
     | '/app/missing-files'
     | '/app/records'
     | '/app/report'
     | '/app/room'
+    | '/app/team-reports'
+    | '/app/teams'
     | '/app/vertical'
     | '/api/files/$id'
     | '/api/ra-files/$id'
     | '/api/records/$id'
+    | '/app/admin/calendar'
     | '/app/admin/research'
     | '/app/admin/users'
     | '/app/admin/verticals'
@@ -361,14 +405,18 @@ export interface FileRouteTypes {
     | '/setup'
     | '/app/account'
     | '/app/dashboard'
+    | '/app/day'
     | '/app/missing-files'
     | '/app/records'
     | '/app/report'
     | '/app/room'
+    | '/app/team-reports'
+    | '/app/teams'
     | '/app/vertical'
     | '/api/files/$id'
     | '/api/ra-files/$id'
     | '/api/records/$id'
+    | '/app/admin/calendar'
     | '/app/admin/research'
     | '/app/admin/users'
     | '/app/admin/verticals'
@@ -441,6 +489,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppDashboardRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/day': {
+      id: '/app/day'
+      path: '/day'
+      fullPath: '/app/day'
+      preLoaderRoute: typeof AppDayRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/missing-files': {
       id: '/app/missing-files'
       path: '/missing-files'
@@ -467,6 +522,20 @@ declare module '@tanstack/react-router' {
       path: '/room'
       fullPath: '/app/room'
       preLoaderRoute: typeof AppRoomRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/team-reports': {
+      id: '/app/team-reports'
+      path: '/team-reports'
+      fullPath: '/app/team-reports'
+      preLoaderRoute: typeof AppTeamReportsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/teams': {
+      id: '/app/teams'
+      path: '/teams'
+      fullPath: '/app/teams'
+      preLoaderRoute: typeof AppTeamsRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/vertical': {
@@ -496,6 +565,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/records/$id'
       preLoaderRoute: typeof ApiRecordsIdRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/app/admin/calendar': {
+      id: '/app/admin/calendar'
+      path: '/admin/calendar'
+      fullPath: '/app/admin/calendar'
+      preLoaderRoute: typeof AppAdminCalendarRouteImport
+      parentRoute: typeof AppRoute
     }
     '/app/admin/research': {
       id: '/app/admin/research'
@@ -615,11 +691,15 @@ declare module '@tanstack/react-router' {
 interface AppRouteChildren {
   AppAccountRoute: typeof AppAccountRoute
   AppDashboardRoute: typeof AppDashboardRoute
+  AppDayRoute: typeof AppDayRoute
   AppMissingFilesRoute: typeof AppMissingFilesRoute
   AppRecordsRoute: typeof AppRecordsRoute
   AppReportRoute: typeof AppReportRoute
   AppRoomRoute: typeof AppRoomRoute
+  AppTeamReportsRoute: typeof AppTeamReportsRoute
+  AppTeamsRoute: typeof AppTeamsRoute
   AppVerticalRoute: typeof AppVerticalRoute
+  AppAdminCalendarRoute: typeof AppAdminCalendarRoute
   AppAdminResearchRoute: typeof AppAdminResearchRoute
   AppAdminUsersRoute: typeof AppAdminUsersRoute
   AppAdminVerticalsRoute: typeof AppAdminVerticalsRoute
@@ -641,11 +721,15 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppAccountRoute: AppAccountRoute,
   AppDashboardRoute: AppDashboardRoute,
+  AppDayRoute: AppDayRoute,
   AppMissingFilesRoute: AppMissingFilesRoute,
   AppRecordsRoute: AppRecordsRoute,
   AppReportRoute: AppReportRoute,
   AppRoomRoute: AppRoomRoute,
+  AppTeamReportsRoute: AppTeamReportsRoute,
+  AppTeamsRoute: AppTeamsRoute,
   AppVerticalRoute: AppVerticalRoute,
+  AppAdminCalendarRoute: AppAdminCalendarRoute,
   AppAdminResearchRoute: AppAdminResearchRoute,
   AppAdminUsersRoute: AppAdminUsersRoute,
   AppAdminVerticalsRoute: AppAdminVerticalsRoute,
