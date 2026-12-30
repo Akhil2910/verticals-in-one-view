@@ -22,7 +22,7 @@ export const Route = createFileRoute("/app/teams")({
   component: Teams,
 });
 
-const ROLE_WORDS: Record<Role, string> = { admin: "Admin", official: "Official", vertical_head: "Vertical Head", reporting_officer: "Reporting Officer", research_associate: "Research Associate", staff: "Staff" };
+const ROLE_WORDS: Record<Role, string> = { admin: "Admin", official: "Official", vertical_head: "Vertical Head", reporting_officer: "Reporting Officer", research_associate: "Research Associate", staff: "Staff", hr: "HR" };
 type Options = { people: { id: string; name: string; role: string }[]; projects: { id: string; name: string; vertical_id: string }[] };
 
 function Teams() {

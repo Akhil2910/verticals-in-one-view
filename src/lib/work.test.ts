@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { closedFor, dayAccess, dayState, draftProblem, editsTeam, exportProblem, findProjects, lastPeriod, mergeDetails, officePeriods, periodProblem, periodTotals, optionalOn, seesTeam, type DayDraft, type DayExport, type Holiday } from "./work";
+import { changeUsual, closedFor, closingProblem, dayAccess, dayState, draftProblem, editsTeam, exportProblem, findProjects, lastPeriod, mergeDetails, monthState, officePeriods, periodFor, periodOn, periodProblem, periodTotals, optionalOn, seesTeam, type Closing, type DayDraft, type Holiday } from "./work";
 
 const holidays: Holiday[] = [
   { id: "1", day: "2027-01-14", name: "Bhogi", optional: false },
@@ -27,25 +27,43 @@ describe("working days", () => {
   });
 });
 
-describe("changing a report", () => {
-  const today = "2026-12-23";
-  const now = new Date("2026-12-23T06:00:00Z");
-  const exp = (p: Partial<DayExport>): DayExport => ({ id: "e", from_day: "2026-11-22", to_day: "2026-12-21", exported_at: "2026-12-22T06:00:00Z", locks_at: "2026-12-24T06:00:00Z", reopened_at: null, reopened_by: null, details: null, changed: 0, ...p });
-  it("is open for 30 days", () => {
-    expect(dayAccess("2026-11-23", today, now, [])).toBe("open");
-    expect(dayAccess("2026-11-22", today, now, [])).toBe("old");
-    expect(dayAccess("2026-12-24", today, now, [])).toBe("future");
+const usual = (p: Partial<Closing> = {}): Closing => ({ usual: 21, months: {}, exported: [], ...p });
+
+describe("closing a month", () => {
+  it("lets people write until 2 days after the closing date", () => {
+    expect(dayAccess("2026-11-22", "2026-12-23", usual())).toBe("open");
+    expect(dayAccess("2026-12-21", "2026-12-24", usual())).toBe("closed");
+    expect(dayAccess("2026-12-22", "2026-12-24", usual())).toBe("open");
+    expect(dayAccess("2026-12-24", "2026-12-23", usual())).toBe("future");
   });
-  it("locks 2 days after an export, however often it is exported again", () => {
-    expect(dayAccess("2026-12-10", today, now, [exp({})])).toBe("open");
-    const later = new Date("2026-12-24T06:00:00Z");
-    expect(dayAccess("2026-12-10", "2026-12-24", later, [exp({}), exp({ locks_at: "2026-12-26T00:00:00Z" })])).toBe("locked");
-    expect(dayAccess("2026-12-22", "2026-12-24", later, [exp({})])).toBe("open");
+  it("lets HR export only after that", () => {
+    const p = periodFor("2026-12", usual());
+    expect(p).toEqual({ month: "2026-12", from: "2026-11-22", to: "2026-12-21", until: "2026-12-23" });
+    expect(["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24"].map((d) => monthState(p, d, usual()))).toEqual(["running", "grace", "grace", "ready"]);
+    expect(monthState(p, "2026-12-24", usual({ exported: ["2026-12"] }))).toBe("exported");
   });
-  it("opens even older days when an admin reopens the period", () => {
-    const e = exp({ locks_at: "2027-02-03T00:00:00Z", reopened_at: "2027-02-01T00:00:00Z" });
-    expect(dayAccess("2026-11-22", "2027-02-02", new Date("2027-02-02T00:00:00Z"), [e])).toBe("open");
-    expect(dayAccess("2026-11-22", "2027-02-04", new Date("2027-02-04T00:00:00Z"), [e])).toBe("locked");
+  it("moves with a date given to one month, and the next starts the day after", () => {
+    const c = usual({ months: { "2026-12": "2026-12-25" } });
+    expect(periodFor("2026-12", c)).toMatchObject({ from: "2026-11-22", to: "2026-12-25", until: "2026-12-27" });
+    expect(periodFor("2027-01", c)).toMatchObject({ from: "2026-12-26", to: "2027-01-21" });
+    expect(periodOn("2027-01-02", usual({ months: { "2026-12": "2027-01-03" } })).month).toBe("2026-12");
+    expect(periodFor("2027-02", usual({ usual: 31 }))).toMatchObject({ from: "2027-02-01", to: "2027-02-28" });
+  });
+  it("refuses dates that are over, out of order, or of an exported month", () => {
+    const say = (m: string, d: string, c = usual()) => closingProblem(m, d, "2026-12-30", c);
+    expect(say("2026-12", "2026-12-30")).toBeNull();
+    expect(say("2026-12", "2026-12-29")).toMatch(/today/);
+    expect(say("2026-12", "2027-01-21")).toMatch(/before the next/);
+    expect(say("2026-11", "2026-12-30")).toMatch(/before the next/);
+    expect(say("2027-02", "2027-01-20")).toMatch(/after the month before/);
+    expect(say("2026-12", "2026-12-30", usual({ exported: ["2026-12"] }))).toMatch(/HR/);
+  });
+  it("never moves months that are over when the usual day changes", () => {
+    const r = changeUsual(25, "2026-10", "2026-12-30", usual());
+    expect(r).toEqual({ fix: { "2026-10": "2026-10-21", "2026-11": "2026-11-21", "2026-12": "2026-12-21" } });
+    // The new day has gone by in the running month, so that month keeps its date.
+    expect(changeUsual(5, "2026-12", "2026-12-10", usual())).toEqual({ fix: { "2026-12": "2026-12-21" } });
+    expect(changeUsual(31, "2026-12", "2026-12-30", usual({ months: { "2027-02": "2027-01-28" } }))).toHaveProperty("problem");
   });
 });
 
@@ -62,19 +80,19 @@ describe("finding a project", () => {
 
 describe("a period", () => {
   it("runs from the 22nd to the 21st", () => {
-    expect(lastPeriod("2026-12-30")).toEqual({ from: "2026-11-22", to: "2026-12-21" });
-    expect(lastPeriod("2026-12-21")).toEqual({ from: "2026-11-22", to: "2026-12-21" });
-    expect(lastPeriod("2027-01-20")).toEqual({ from: "2026-11-22", to: "2026-12-21" });
-    expect(lastPeriod("2027-01-22")).toEqual({ from: "2026-12-22", to: "2027-01-21" });
+    expect(lastPeriod("2026-12-30", usual())).toMatchObject({ from: "2026-11-22", to: "2026-12-21" });
+    expect(lastPeriod("2026-12-21", usual())).toMatchObject({ from: "2026-11-22", to: "2026-12-21" });
+    expect(lastPeriod("2027-01-20", usual())).toMatchObject({ from: "2026-11-22", to: "2026-12-21" });
+    expect(lastPeriod("2027-01-22", usual())).toMatchObject({ from: "2026-12-22", to: "2027-01-21" });
   });
   it("lists every office month since the first report, newest first", () => {
-    expect(officePeriods("2026-11-10", "2026-12-30")).toEqual([
+    expect(officePeriods("2026-11-10", "2026-12-30", usual())).toMatchObject([
       { from: "2026-12-22", to: "2026-12-30", running: true },
       { from: "2026-11-22", to: "2026-12-21", running: false },
       { from: "2026-10-22", to: "2026-11-21", running: false },
     ]);
-    expect(officePeriods("2026-12-21", "2026-12-21")).toEqual([{ from: "2026-11-22", to: "2026-12-21", running: false }]);
-    expect(officePeriods("2026-12-23", "2026-12-30")).toHaveLength(1);
+    expect(officePeriods("2026-12-21", "2026-12-21", usual())).toMatchObject([{ from: "2026-11-22", to: "2026-12-21", running: false }]);
+    expect(officePeriods("2026-12-23", "2026-12-30", usual())).toHaveLength(1);
   });
   it("keeps the details of the day it was exported", () => {
     const d = (designation: string | null, employee_id: string | null = null) => ({ designation, employee_id, section: null, reporting_to: null });
@@ -89,7 +107,7 @@ describe("a period", () => {
     expect(exportProblem("2026-12-01", "2026-12-30", "2026-12-30")).toBeNull();
   });
   it("adds up its days and projects", () => {
-    const r = (day: string, kind: "Office" | "Leave", projects: (string | null)[]) => ({ id: day, user_id: "u", day, kind, problem: null, created_at: "", updated_at: "", entries: projects.map((project_name) => ({ project_id: null, project_name, work: "x" })) });
+    const r = (day: string, kind: "Office" | "Leave", projects: (string | null)[]) => ({ id: day, user_id: "u", day, kind, problem: null, created_at: "", updated_at: "", corrected: null, entries: projects.map((project_name) => ({ project_id: null, project_name, work: "x" })) });
     const t = periodTotals("2027-01-11", "2027-01-17", "2027-01-20", "2027-01-01", [r("2027-01-11", "Office", ["A", "A", null]), r("2027-01-13", "Office", ["A"]), r("2027-01-12", "Leave", [])], holidays);
     expect(t).toMatchObject({ worked: 2, leave: 1, closed: 2, missing: 2, byProject: [["A", 2], ["Other office work", 1]] });
   });

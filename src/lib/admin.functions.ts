@@ -5,7 +5,7 @@ import type { Role } from "./types";
 // Loaded inside handlers so the server-only modules never reach the browser bundle.
 const server = async () => ({ ...(await import("@/server/db.server")), ...(await import("@/server/auth.server")) });
 
-const roleEnum = z.enum(["admin", "official", "vertical_head", "reporting_officer", "research_associate", "staff"]);
+const roleEnum = z.enum(["admin", "official", "vertical_head", "reporting_officer", "research_associate", "staff", "hr"]);
 
 export const listUsers = createServerFn({ method: "GET" }).handler(async () => {
   const { db, requireUser } = await server();
@@ -80,6 +80,9 @@ export const deleteUser = createServerFn({ method: "POST" })
     const { db, requireUser } = await server();
     const me = await requireUser(["admin"]);
     if (data.user_id === me.id) throw new Error("You cannot delete your own account.");
+    // HR's monthly export needs the reports to stay with the person.
+    const [wrote] = await db()`select 1 from day_reports where user_id = ${data.user_id} limit 1`;
+    if (wrote) throw new Error("This person has daily reports, which HR needs, so the login can't be deleted. Give it a new password instead, and don't share it.");
     await db()`delete from users where id = ${data.user_id}`;
     return { ok: true };
   });

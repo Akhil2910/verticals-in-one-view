@@ -10,7 +10,7 @@ import postgres from "postgres";
 const TABLES = [
   "verticals", "users", "projects", "project_files", "records", "room_bookings",
   "ra_people", "ra_leave", "ra_files", "ra_tasks", "ra_task_months", "ra_updates", "ra_weeks", "ra_outputs", "ra_corrections", "ra_past_work", "ra_score_settings", "ra_log",
-  "teams", "team_members", "team_projects", "day_reports", "day_entries", "day_exports", "holidays",
+  "teams", "team_members", "team_projects", "day_reports", "day_entries", "day_exports", "day_corrections", "report_settings", "report_months", "holidays",
 ];
 
 const url = process.env.DATABASE_URL;
@@ -32,8 +32,8 @@ const sql = postgres(url, { max: 1, onnotice: () => {} });
 try {
   const counts = {};
   for (const t of TABLES) counts[t] = (await sql`select count(*)::int as n from ${sql(t)}`)[0].n;
-  // The migrations fill in the holidays themselves, so those alone don't count as records.
-  const existing = TABLES.filter((t) => counts[t] > 0 && t !== "holidays");
+  // The migrations fill in the holidays and the closing day themselves, so those alone don't count as records.
+  const existing = TABLES.filter((t) => counts[t] > 0 && t !== "holidays" && t !== "report_settings");
 
   if (existing.length && !replace)
     throw new Error(`The database already has records (${existing.map((t) => `${t}: ${counts[t]}`).join(", ")}). Add --replace to overwrite them.`);
@@ -50,8 +50,8 @@ try {
 
   await sql.begin(async (tx) => {
     // Children first, so foreign keys never block the delete.
-    if (data.tables.holidays) await tx`delete from holidays`;
-    for (const t of ["day_exports", "day_entries", "day_reports", "team_projects", "team_members", "teams", "ra_log", "ra_score_settings", "ra_past_work", "ra_corrections", "ra_outputs", "ra_weeks", "ra_updates", "ra_task_months", "ra_tasks", "ra_files", "ra_leave", "ra_people", "room_bookings", "records", "project_files", "projects", "sessions", "users", "verticals"]) await tx`delete from ${tx(t)}`;
+    for (const t of ["holidays", "report_settings"]) if (data.tables[t]) await tx`delete from ${tx(t)}`;
+    for (const t of ["report_months", "day_corrections", "day_exports", "day_entries", "day_reports", "team_projects", "team_members", "teams", "ra_log", "ra_score_settings", "ra_past_work", "ra_corrections", "ra_outputs", "ra_weeks", "ra_updates", "ra_task_months", "ra_tasks", "ra_files", "ra_leave", "ra_people", "room_bookings", "records", "project_files", "projects", "sessions", "users", "verticals"]) await tx`delete from ${tx(t)}`;
     for (const t of TABLES) {
       const rows = data.tables[t] ?? [];
       // Only the columns the file has: ones added since it was exported keep their defaults.

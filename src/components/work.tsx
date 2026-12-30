@@ -9,7 +9,7 @@ import { fmtDate } from "@/lib/data";
 import { addMonths, monthOf, monthPeriod } from "@/lib/ra";
 import { addDays, fmtDay } from "@/lib/room";
 import { closedFor, dayState, lastPeriod, optionalOn, OTHER_WORK, showDays, type DayReport, type DayState, type Holiday } from "@/lib/work";
-import { getProjectDays } from "@/lib/work.functions";
+import { closingQuery, getProjectDays } from "@/lib/work.functions";
 
 const CELL: Record<DayState, string> = {
   filled: "bg-completed/15 text-foreground ring-completed/40",
@@ -68,15 +68,15 @@ export function MonthCalendar({ month, onMonth, today, since, reports, holidays,
 
 export const fmtTime = (t: string) => new Date(t).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
 
-/** Any two dates, with the office's 22nd to 21st period one click away. */
+/** Any two dates, with the office's last closed month one click away. */
 export function PeriodPicker({ from, to, today, onChange }: { from: string; to: string; today: string; onChange: (p: { from: string; to: string }) => void }) {
-  const last = lastPeriod(today);
+  const { data: closing } = useQuery(closingQuery);
+  const last = closing && lastPeriod(today, closing);
   const m = monthOf(today);
   const quick = [
-    { label: "Last 22nd to 21st", ...last },
-    { label: "Since the 22nd", from: addDays(last.to, 1), to: today },
-    { label: "This month", from: `${m}-01`, to: today },
-    { label: "Last month", from: monthPeriod(addMonths(m, -1)).from, to: monthPeriod(addMonths(m, -1)).to },
+    ...(last ? [{ label: "Last closed month", from: last.from, to: last.to }, { label: `Since ${fmtDay(addDays(last.to, 1), { day: "numeric", month: "short" })}`, from: addDays(last.to, 1), to: today }] : []),
+    { label: "Calendar month", from: `${m}-01`, to: today },
+    { label: "Last calendar month", from: monthPeriod(addMonths(m, -1)).from, to: monthPeriod(addMonths(m, -1)).to },
   ].filter((q) => q.from <= q.to);
   return (
     <div className="flex flex-wrap items-end gap-3">
@@ -104,6 +104,7 @@ export function ReportLines({ r }: { r: DayReport }) {
         </ul>
       )}
       {r.problem && <p className="flex items-start gap-2 rounded-lg bg-alert/10 px-3 py-2"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-alert" /><span className="whitespace-pre-line break-words"><b>Needs help:</b> {r.problem}</span></p>}
+      {r.corrected && <p className="break-words text-xs text-muted-foreground">Corrected by {r.corrected.by}, {fmtTime(r.corrected.at)}: {r.corrected.reason}</p>}
     </div>
   );
 }

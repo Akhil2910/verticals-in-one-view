@@ -1,7 +1,7 @@
 import { createFileRoute, Link, Outlet, redirect, useLocation, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Archive, CalendarClock, CalendarDays, ClipboardList, FileDown, NotebookPen, UsersRound, ExternalLink, LayoutDashboard, FolderKanban, MonitorPlay, GraduationCap, Layers, List, ListTodo, CalendarCheck, FilePlus2, FileWarning, History, Settings2, Users, FileText, KeyRound, LogOut, Menu, Plus, X } from "lucide-react";
+import { Archive, CalendarClock, CalendarDays, CalendarX2, ClipboardList, FileDown, FileStack, NotebookPen, UsersRound, ExternalLink, LayoutDashboard, FolderKanban, MonitorPlay, GraduationCap, Layers, List, ListTodo, CalendarCheck, FilePlus2, FileWarning, History, Settings2, Users, FileText, KeyRound, LogOut, Menu, Plus, X } from "lucide-react";
 import { signOut as endSession } from "@/lib/api.functions";
 import { fetchMe, homeFor, projectsQuery, verticalsQuery } from "@/lib/data";
 import { readsProjects } from "@/lib/types";
@@ -16,7 +16,7 @@ export const Route = createFileRoute("/app")({
     // Accounts with a temporary password must pick their own before doing anything else.
     if (me.mustChangePassword && location.pathname !== "/app/account") throw redirect({ to: "/app/account" });
     // Reporting Officers, Research Associates and staff have only the pages named here.
-    const pages = me.role === "staff" ? /^\/app\/(day|work-report|team-reports|teams|room|account)(\/|$)/ : /^\/app\/(research|day|work-report|team-reports|teams|room|account)(\/|$)/;
+    const pages = me.role === "staff" || me.role === "hr" ? /^\/app\/(hr-reports|day|work-report|team-reports|teams|room|account)(\/|$)/ : /^\/app\/(research|day|work-report|team-reports|teams|room|account)(\/|$)/;
     if (!readsProjects(me.role) && !pages.test(location.pathname)) throw redirect({ to: homeFor(me.role) });
     return { me };
   },
@@ -59,8 +59,9 @@ function AppLayout() {
   const countFor = (id: string) => projects.data?.filter((p) => p.vertical_id === id).length ?? 0;
 
   const isRa = me.role === "research_associate";
-  const roleLabel = me.role === "admin" ? "Administrator" : me.role === "official" ? "Official" : me.role === "reporting_officer" ? "Reporting Officer" : isRa ? "Research Associate" : me.role === "staff" ? "Staff" : "Vertical Head";
-  const isStaff = me.role === "staff";
+  const roleLabel = me.role === "admin" ? "Administrator" : me.role === "official" ? "Official" : me.role === "reporting_officer" ? "Reporting Officer" : isRa ? "Research Associate" : me.role === "staff" ? "Staff" : me.role === "hr" ? "HR" : "Vertical Head";
+  const isHr = me.role === "hr";
+  const isStaff = me.role === "staff" || isHr;
   const seesTeams = me.leadsTeam || readsProjects(me.role);
   const initials = (me.name ?? "U").split(" ").map((s: string) => s[0]).join("").slice(0, 2).toUpperCase();
 
@@ -82,6 +83,7 @@ function AppLayout() {
         <Link to="/app/report" className={linkCls} activeProps={activeCls}><FileText className="h-4 w-4" />Project reports</Link>
       </NavGroup>}
       {(isStaff || me.inTeam || seesTeams) && <NavGroup title="Daily work">
+        {(isHr || isAdmin) && <Link to="/app/hr-reports" className={linkCls} activeProps={activeCls} activeOptions={{ includeSearch: false }}><FileStack className="h-4 w-4" />All employees' reports</Link>}
         {(isStaff || me.inTeam) && <Link to="/app/day" className={linkCls} activeProps={activeCls}><NotebookPen className="h-4 w-4" />My daily report</Link>}
         {(isStaff || me.inTeam) && <Link to="/app/work-report" className={linkCls} activeProps={activeCls} activeOptions={{ includeSearch: false }}><FileDown className="h-4 w-4" />Monthly report</Link>}
         {seesTeams && <Link to="/app/team-reports" className={linkCls} activeProps={activeCls}><ClipboardList className="h-4 w-4" />Team reports</Link>}
@@ -117,6 +119,7 @@ function AppLayout() {
           <Link to="/app/admin/users" className={linkCls} activeProps={activeCls}><Users className="h-4 w-4" />Manage users</Link>
           <Link to="/app/admin/verticals" className={linkCls} activeProps={activeCls}><Layers className="h-4 w-4" />Manage verticals</Link>
           <Link to="/app/admin/calendar" className={linkCls} activeProps={activeCls}><CalendarDays className="h-4 w-4" />Holiday calendar</Link>
+          <Link to="/app/admin/closing" className={linkCls} activeProps={activeCls}><CalendarX2 className="h-4 w-4" />Closing dates</Link>
           <Link to="/app/missing-files" className={linkCls} activeProps={activeCls}><FileWarning className="h-4 w-4" />Missing files</Link>
           <Link to="/app/admin/research" className={linkCls} activeProps={activeCls}><Settings2 className="h-4 w-4" />RA tracker settings</Link>
         </NavGroup>

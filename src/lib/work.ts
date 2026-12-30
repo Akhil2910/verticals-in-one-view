@@ -1,20 +1,19 @@
 // Rules of teams, daily work done reports and the holiday calendar, shared by the server and
 // the pages. Dates are YYYY-MM-DD, India time.
 import type { Role } from "./types";
+import { addMonths, monthOf } from "./ra";
 import { addDays } from "./room";
 
 export const DAY_KINDS = ["Office", "Field visit", "Tour", "Training", "Leave"] as const;
 export type DayKind = (typeof DAY_KINDS)[number];
-/** A report can be written or corrected on its day and for this many days after. */
-export const EDIT_DAYS = 30;
-/** Days of an exported period can still be corrected for this many days; then only an admin can reopen them. */
-export const LOCK_DAYS = 2;
+/** After a month closes, people can still write and correct its reports for this many days. */
+export const GRACE_DAYS = 2;
 export const MAX_LINES = 20;
 export const OTHER_WORK = "Other office work";
 
 export type Holiday = { id: string; day: string; name: string; optional: boolean };
 export type DayEntry = { project_id: string | null; /** Null for other office work. */ project_name: string | null; work: string };
-export type DayReport = { id: string; user_id: string; day: string; kind: DayKind; problem: string | null; created_at: string; updated_at: string; entries: DayEntry[] };
+export type DayReport = { id: string; user_id: string; day: string; kind: DayKind; problem: string | null; created_at: string; updated_at: string; entries: DayEntry[]; /** The lead's last change after the month closed. */ corrected: { by: string; at: string; reason: string } | null };
 export type Team = {
   id: string;
   name: string;
@@ -48,39 +47,68 @@ export const mergeDetails = (kept: StaffDetails | null | undefined, now: StaffDe
   section: kept?.section || now.section,
   reporting_to: kept?.reporting_to || now.reporting_to,
 });
-export type DayExport = { id: string; from_day: string; to_day: string; exported_at: string; locks_at: string; reopened_at: string | null; reopened_by: string | null; /** The person's details on that day; null on older exports. */ details: StaffDetails | null; /** Reports of the period changed since. */ changed: number };
+export type DayExport = { id: string; from_day: string; to_day: string; exported_at: string; /** The person's details on that day; null on older exports. */ details: StaffDetails | null; /** Reports of the period changed since. */ changed: number };
 /** The number printed on the PDF. */
 export const exportRef = (e: Pick<DayExport, "id">) => `DWR-${e.id.slice(0, 8).toUpperCase()}`;
-const covers = (e: Pick<DayExport, "from_day" | "to_day">, day: string) => e.from_day <= day && day <= e.to_day;
-export const isLocked = (e: Pick<DayExport, "locks_at">, now: Date) => new Date(e.locks_at) <= now;
 
-export type DayAccess = "open" | "future" | "old" | "locked";
-/** Whether the day's report can be written. The earliest export decides, so exporting again never gives more time. */
-export function dayAccess(day: string, today: string, now: Date, exports: DayExport[]): DayAccess {
-  if (day > today) return "future";
-  const own = exports.filter((e) => covers(e, day));
-  if (own.some((e) => isLocked(e, now))) return "locked";
-  return day >= addDays(today, -EDIT_DAYS) || own.some((e) => e.reopened_at) ? "open" : "old";
+/** When months close: the usual day, and the months with a date of their own. */
+export type Closing = { usual: number; months: Record<string, string>; /** Months HR has exported. */ exported: string[] };
+export type Period = { month: string; from: string; to: string; /** The last day on which people can write or correct their reports. */ until: string };
+const usualDate = (month: string, usual: number) => {
+  const end = addDays(`${addMonths(month, 1)}-01`, -1);
+  return usual >= Number(end.slice(8)) ? end : `${month}-${String(usual).padStart(2, "0")}`;
+};
+export const closesOn = (month: string, c: Closing) => c.months[month] ?? usualDate(month, c.usual);
+/** A month's reports run from the day after the month before closed. */
+export function periodFor(month: string, c: Closing): Period {
+  const to = closesOn(month, c);
+  return { month, from: addDays(closesOn(addMonths(month, -1), c), 1), to, until: addDays(to, GRACE_DAYS) };
 }
+export function periodOn(day: string, c: Closing): Period {
+  // A month can close a little before it starts or after it ends.
+  for (let m = addMonths(monthOf(day), -1); ; m = addMonths(m, 1)) if (closesOn(m, c) >= day) return periodFor(m, c);
+}
+/** The last period that is complete. */
+export function lastPeriod(today: string, c: Closing): Period {
+  const p = periodOn(today, c);
+  return p.to === today ? p : periodFor(addMonths(p.month, -1), c);
+}
+/** The periods from the first report until today, newest first. The running one ends today. */
+export function officePeriods(first: string, today: string, c: Closing, max = 36) {
+  const now = periodOn(today, c);
+  const list: (Period & { running: boolean })[] = now.to === today ? [] : [{ ...now, to: today, running: true }];
+  for (let p = lastPeriod(today, c); p.to >= first && list.length < max; p = periodFor(addMonths(p.month, -1), c)) list.push({ ...p, running: false });
+  return list;
+}
+
+export type DayAccess = "open" | "future" | "closed";
+/** Whether people can write their own report for the day. Once closed, only their lead can change it. */
+export const dayAccess = (day: string, today: string, c: Closing): DayAccess => (day > today ? "future" : today > periodOn(day, c).until ? "closed" : "open");
 export const ACCESS_WORDS: Record<Exclude<DayAccess, "open">, string> = {
   future: "A report can't be written for a day that hasn't come yet.",
-  old: `Reports can be written or changed for ${EDIT_DAYS} days only.`,
-  locked: `This day is in a report that was exported more than ${LOCK_DAYS} days ago, so it is locked. An admin can reopen it.`,
+  closed: "This month is closed. Only your team's lead can change it now.",
 };
-/** When the day will lock, if it is in an exported period. */
-export const locksOn = (day: string, exports: DayExport[]) => exports.filter((e) => covers(e, day)).map((e) => e.locks_at).sort((a, b) => Date.parse(a) - Date.parse(b))[0] ?? null;
+/** Where a month stands for HR, who can export it only when no one can change their own report any more. */
+export const monthState = (p: Period, today: string, c: Closing): "running" | "grace" | "ready" | "exported" => (c.exported.includes(p.month) ? "exported" : today <= p.to ? "running" : today <= p.until ? "grace" : "ready");
 
-/** The office's reporting period runs from the 22nd to the 21st: the last one that is complete. */
-export function lastPeriod(today: string) {
-  const end = `${Number(today.slice(8)) >= 21 ? today.slice(0, 7) : addDays(`${today.slice(0, 7)}-01`, -1).slice(0, 7)}-21`;
-  return { from: `${addDays(`${end.slice(0, 7)}-01`, -1).slice(0, 7)}-22`, to: end };
+/** What stops a month getting this closing date, or null. */
+export function closingProblem(month: string, day: string, today: string, c: Closing) {
+  if (c.exported.includes(month)) return "HR has exported this month, so its closing date can't change.";
+  if (day < today) return "Choose today or a later date.";
+  if (day <= closesOn(addMonths(month, -1), c)) return "Choose a date after the month before closes.";
+  if (day >= closesOn(addMonths(month, 1), c)) return "Choose a date before the next month closes.";
+  return null;
 }
-/** The 22nd to 21st periods from the first report until today, newest first. The running one ends today. */
-export function officePeriods(first: string, today: string, max = 36) {
-  const last = lastPeriod(today);
-  const list: { from: string; to: string; running: boolean }[] = last.to === today ? [] : [{ from: addDays(last.to, 1), to: today, running: true }];
-  for (let p = last; p.to >= first && list.length < max; p = lastPeriod(addDays(p.from, -1))) list.push({ ...p, running: false });
-  return list;
+/** A new usual day never moves months that are over: the closing dates to fix first, or what is wrong. */
+export function changeUsual(usual: number, first: string, today: string, c: Closing): { fix: Record<string, string> } | { problem: string } {
+  const now = periodOn(today, c).month;
+  const fix: Record<string, string> = {};
+  for (let m = first; m < now; m = addMonths(m, 1)) fix[m] = closesOn(m, c);
+  // The running month keeps its date if the new one has gone by already.
+  if (!c.months[now] && usualDate(now, usual) < today) fix[now] = closesOn(now, c);
+  const next: Closing = { ...c, usual, months: { ...c.months, ...fix } };
+  for (let m = now, i = 0; i < 24; m = addMonths(m, 1), i++) if (closesOn(m, next) <= closesOn(addMonths(m, -1), next)) return { problem: "A month with a date of its own would then close out of order. Change that date first." };
+  return { fix };
 }
 export function daysOf(from: string, to: string) {
   const days: string[] = [];

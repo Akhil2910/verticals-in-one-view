@@ -132,7 +132,7 @@ export const progressNotApplicable = (p: Pick<Project, "physical_progress_not_ap
   isCapacityBuilding(verticalName) && p.physical_progress_not_applicable;
 
 export const homeFor = (role: Role | null) =>
-  role === "admin" ? "/app/dashboard" : role === "official" ? "/app/dashboard" : role === "vertical_head" ? "/app/vertical" : role === "staff" ? "/app/day" : role ? "/app/research" : "/";
+  role === "admin" ? "/app/dashboard" : role === "official" ? "/app/dashboard" : role === "vertical_head" ? "/app/vertical" : role === "staff" ? "/app/day" : role === "hr" ? "/app/hr-reports" : role ? "/app/research" : "/";
 
 /** Project period (commencement → proposed/completed date) overlaps the selected from–to range. */
 export const inDateRange = (p: Pick<Project, "start_date" | "end_date">, from: string, to: string) => {

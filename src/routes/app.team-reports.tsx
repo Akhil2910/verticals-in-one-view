@@ -1,8 +1,9 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ChevronLeft, ChevronRight, FileDown, FileSpreadsheet } from "lucide-react";
+import { DayForm } from "@/components/day-form";
 import { PageHeader } from "@/components/projects";
 import { card, Empty, selectCls } from "@/components/ra/common";
 import { MonthCalendar, PeriodPicker, ReportLines } from "@/components/work";
@@ -13,8 +14,8 @@ import { fmtDate, homeFor } from "@/lib/data";
 import { monthOf } from "@/lib/ra";
 import { addDays, fmtDay, indiaNow } from "@/lib/room";
 import { readsProjects } from "@/lib/types";
-import { closedFor, dayState, lastPeriod, optionalOn, OTHER_WORK, periodProblem, periodTotals, type DayReport, type DayState } from "@/lib/work";
-import { getTeamPeriod, personMonthQuery, teamDayQuery } from "@/lib/work.functions";
+import { closedFor, dayAccess, dayState, lastPeriod, optionalOn, OTHER_WORK, periodProblem, periodTotals, type DayReport, type DayState } from "@/lib/work";
+import { closingQuery, getTeamPeriod, personMonthQuery, teamDayQuery } from "@/lib/work.functions";
 import { downloadXlsx, type Cell } from "@/lib/xlsx";
 
 export const Route = createFileRoute("/app/team-reports")({
@@ -22,6 +23,7 @@ export const Route = createFileRoute("/app/team-reports")({
   beforeLoad: ({ context }) => {
     if (!context.me.leadsTeam && !readsProjects(context.me.role)) throw redirect({ to: homeFor(context.me.role) });
   },
+  loader: ({ context }) => context.queryClient.ensureQueryData(closingQuery),
   component: TeamReports,
 });
 
@@ -108,9 +110,9 @@ function TeamReports() {
   );
 }
 
-/** Excel files of everyone's reports. They lock nothing: only a person's own export does. */
+/** Excel files of everyone's reports. */
 function ExportTeams({ today, teams, team: start }: { today: string; teams: { id: string; name: string }[]; team: string }) {
-  const [p, setP] = useState(lastPeriod(today));
+  const [p, setP] = useState<{ from: string; to: string }>(lastPeriod(today, useSuspenseQuery(closingQuery).data));
   const [team, setTeam] = useState(start);
   const [busy, setBusy] = useState(false);
   const wrong = periodProblem(p.from, p.to, 92);
@@ -152,15 +154,27 @@ function ExportTeams({ today, teams, team: start }: { today: string; teams: { id
 
 function PersonMonth({ person, start }: { person: { id: string; name: string }; start: string }) {
   const [month, setMonth] = useState(start);
+  const [day, setDay] = useState<string | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const go = (d: string | null) => { if (dirty && !confirm("Leave this day without saving what you wrote?")) return; setDirty(false); setDay(d); };
   const { data, error } = useQuery({ ...personMonthQuery(person.id, month), placeholderData: keepPreviousData });
+  const canFix = (d: string) => !!data?.correct && d >= data.correct.since && dayAccess(d, data.today, data.closing) === "closed";
+  const report = data?.reports.find((r) => r.day === day);
   return (
     <div className="space-y-4">
       <div><DialogTitle className="font-serif">{person.name}</DialogTitle><DialogDescription>{data ? `${data.reports.length} ${data.reports.length === 1 ? "report" : "reports"} this month` : "Loading…"}</DialogDescription><Button asChild variant="outline" size="sm" className="mt-3"><Link to="/app/work-report" search={{ person: person.id }}><FileDown className="h-4 w-4" />Report for a period (PDF)</Link></Button></div>
       {error && <p className="text-sm text-destructive">{error.message}</p>}
       {data && (
         <div className="grid items-start gap-4 sm:grid-cols-[18rem_minmax(0,1fr)]">
-          <MonthCalendar month={month} onMonth={setMonth} today={data.today} since={data.person.since} reports={data.reports} holidays={data.holidays} />
-          <ul className="space-y-4">
+          <MonthCalendar month={month} onMonth={(m) => { if (dirty && !confirm("Leave this day without saving what you wrote?")) return; setDirty(false); setDay(null); setMonth(m); }} today={data.today} since={data.person.since} reports={data.reports} holidays={data.holidays} {...(data.correct ? { picked: day ?? undefined, onPick: go } : {})} />
+          {day && data.correct ? (
+            <div className="space-y-2">
+              <Button variant="ghost" size="sm" onClick={() => go(null)}><ChevronLeft className="h-4 w-4" />All reports of the month</Button>
+              {canFix(day) ? <DayForm key={`${day}-${report?.updated_at ?? "new"}`} day={day} report={report} data={{ today: data.today, holidays: data.holidays, closing: data.closing, projects: data.correct.projects, last: null }} onDirty={setDirty} member={person} onSaved={() => setDay(null)} />
+                : <div className="space-y-2 text-sm"><p className="font-medium">{fmtDay(day)}</p>{report && <ReportLines r={report} />}<p className="text-muted-foreground">{day < data.correct.since ? "This person was not in your team then." : "This month is still open, so only the person can change it. You can after it closes."}</p></div>}
+            </div>
+          ) : <ul className="space-y-4">
+            {data.correct && <li className="rounded-lg bg-brand/10 px-3 py-2 text-sm">You lead this person's team. Click a day of a closed month to correct it.</li>}
             {!data.reports.length && <li className="text-sm text-muted-foreground">No reports this month.</li>}
             {data.reports.map((r) => (
               <li key={r.id} className="space-y-1.5">
@@ -168,7 +182,7 @@ function PersonMonth({ person, start }: { person: { id: string; name: string }; 
                 <ReportLines r={r} />
               </li>
             ))}
-          </ul>
+          </ul>}
         </div>
       )}
     </div>
