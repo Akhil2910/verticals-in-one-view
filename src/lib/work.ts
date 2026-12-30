@@ -9,12 +9,11 @@ export type DayKind = (typeof DAY_KINDS)[number];
 export const EDIT_DAYS = 30;
 /** Days of an exported period can still be corrected for this many days; then only an admin can reopen them. */
 export const LOCK_DAYS = 2;
-export const MAX_HOURS = 16;
 export const MAX_LINES = 20;
 export const OTHER_WORK = "Other office work";
 
 export type Holiday = { id: string; day: string; name: string; optional: boolean };
-export type DayEntry = { project_id: string | null; /** Null for other office work. */ project_name: string | null; work: string; hours: number; done: boolean };
+export type DayEntry = { project_id: string | null; /** Null for other office work. */ project_name: string | null; work: string };
 export type DayReport = { id: string; user_id: string; day: string; kind: DayKind; problem: string | null; created_at: string; updated_at: string; entries: DayEntry[] };
 export type Team = {
   id: string;
@@ -87,8 +86,9 @@ export function periodTotals(from: string, to: string, today: string, since: str
   const states = daysOf(from, to).map((d) => dayState(d, today, since, reports.find((r) => r.day === d), holidays));
   const count = (s: DayState) => states.filter((x) => x === s).length;
   const byProject = new Map<string, number>();
-  for (const e of reports.flatMap((r) => r.entries)) byProject.set(e.project_name ?? OTHER_WORK, (byProject.get(e.project_name ?? OTHER_WORK) ?? 0) + e.hours);
-  return { worked: count("filled"), leave: count("leave"), closed: count("closed"), missing: count("missing"), hours: hoursOf(reports.flatMap((r) => r.entries)), byProject: [...byProject].sort((a, b) => b[1] - a[1]) };
+  // Days on which each project was worked on; one day can count for several.
+  for (const r of reports) for (const name of new Set(r.entries.map((e) => e.project_name ?? OTHER_WORK))) byProject.set(name, (byProject.get(name) ?? 0) + 1);
+  return { worked: count("filled"), leave: count("leave"), closed: count("closed"), missing: count("missing"), byProject: [...byProject].sort((a, b) => b[1] - a[1]) };
 }
 
 export type DayState = "filled" | "leave" | "closed" | "missing" | "due" | "none";
@@ -100,16 +100,13 @@ export function dayState(day: string, today: string, since: string | null, repor
   return day === today ? "due" : "missing";
 }
 
-export type DayDraft = { day: string; kind: DayKind; problem: string | null; entries: { project_id: string | null; work: string; hours: number; done: boolean }[] };
-export const hoursOf = (entries: { hours: number }[]) => entries.reduce((a, e) => a + (Number.isFinite(e.hours) ? e.hours : 0), 0);
+export type DayDraft = { day: string; kind: DayKind; problem: string | null; entries: { project_id: string | null; work: string }[] };
 
 /** What stops a report being saved, or null. */
 export function draftProblem(d: Omit<DayDraft, "day">) {
   if (d.kind === "Leave") return null;
   if (!d.entries.length) return "Add at least one line of work.";
   if (d.entries.some((e) => !e.work.trim())) return "Write what was done on every line.";
-  if (d.entries.some((e) => !(e.hours > 0) || (e.hours * 4) % 1)) return "Enter the hours on every line, in quarters: 0.25, 0.5, 1…";
-  if (hoursOf(d.entries) > MAX_HOURS) return `The hours come to more than ${MAX_HOURS} for one day.`;
   return null;
 }
 
@@ -122,4 +119,4 @@ export const editsTeam = (me: Person, t: Pick<Team, "lead_id" | "vertical_id">) 
 /** Who may make a team and name its lead. A lead without this changes only members and projects. */
 export const makesTeams = (role: Role | null) => role === "admin" || role === "vertical_head";
 
-export const showHours = (h: number) => `${Number(h.toFixed(2))} ${h === 1 ? "hour" : "hours"}`;
+export const showDays = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;

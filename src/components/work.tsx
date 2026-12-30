@@ -1,15 +1,15 @@
 // Parts shared by the daily report, team reports and teams pages.
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Clock, Search } from "lucide-react";
+import { AlertTriangle, ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { card } from "@/components/ra/common";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { fmtDate } from "@/lib/data";
 import { addMonths, monthOf, monthPeriod } from "@/lib/ra";
 import { addDays, fmtDay } from "@/lib/room";
-import { closedFor, dayState, hoursOf, lastPeriod, optionalOn, OTHER_WORK, showHours, type DayReport, type DayState, type Holiday } from "@/lib/work";
-import { getProjectHours } from "@/lib/work.functions";
+import { closedFor, dayState, lastPeriod, optionalOn, OTHER_WORK, showDays, type DayReport, type DayState, type Holiday } from "@/lib/work";
+import { getProjectDays } from "@/lib/work.functions";
 
 const CELL: Record<DayState, string> = {
   filled: "bg-completed/15 text-foreground ring-completed/40",
@@ -96,13 +96,9 @@ export function ReportLines({ r }: { r: DayReport }) {
       {r.entries.length > 0 && (
         <ul className="divide-y rounded-lg border">
           {r.entries.map((e, i) => (
-            <li key={i} className="grid gap-x-4 gap-y-1 px-3 py-2 @xl:grid-cols-[14rem_minmax(0,1fr)_auto]">
+            <li key={i} className="grid gap-x-4 gap-y-1 px-3 py-2 @xl:grid-cols-[16rem_minmax(0,1fr)]">
               <span className="font-medium">{e.project_name ?? OTHER_WORK}</span>
               <span className="whitespace-pre-line break-words">{e.work}</span>
-              <span className="flex items-center gap-3 text-xs text-muted-foreground @xl:justify-end">
-                <span className="tabular-nums">{showHours(e.hours)}</span>
-                {e.done ? <span className="inline-flex items-center gap-1"><CheckCircle2 className="h-3.5 w-3.5 text-completed" />Done</span> : <span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5" />In progress</span>}
-              </span>
             </li>
           ))}
         </ul>
@@ -138,18 +134,18 @@ export function PickMany({ label, options, value, onChange, empty }: { label: st
   );
 }
 
-/** Hours that daily reports give to one project. Shown only once there are some. */
-export function ProjectHours({ projectId }: { projectId: string }) {
-  const { data } = useQuery({ queryKey: ["work", "project", projectId], queryFn: () => getProjectHours({ data: { project_id: projectId } }) });
+/** Days that daily reports give to one project. Shown only once there are some. */
+export function ProjectDays({ projectId }: { projectId: string }) {
+  const { data } = useQuery({ queryKey: ["work", "project", projectId], queryFn: () => getProjectDays({ data: { project_id: projectId } }) });
   if (!data?.length) return null;
   return (
     <section className={card}>
       <header className="flex flex-wrap items-baseline justify-between gap-2 border-b bg-muted/40 px-5 py-3">
-        <h2 className="font-serif text-base font-semibold">Hours from daily reports</h2>
-        <span className="text-sm font-semibold tabular-nums">{showHours(hoursOf(data))}</span>
+        <h2 className="font-serif text-base font-semibold">Work reported on this project</h2>
+        <span className="text-xs text-muted-foreground">From daily reports</span>
       </header>
       <ul className="divide-y text-sm">
-        {data.map((h, i) => <li key={i} className="flex justify-between gap-4 px-5 py-2.5"><span>{h.name}<span className="text-muted-foreground"> · last on {fmtDate(h.last)}</span></span><span className="tabular-nums">{showHours(h.hours)}</span></li>)}
+        {data.map((h, i) => <li key={i} className="flex justify-between gap-4 px-5 py-2.5"><span>{h.name}<span className="text-muted-foreground"> · last on {fmtDate(h.last)}</span></span><span className="tabular-nums">{showDays(h.days)}</span></li>)}
       </ul>
     </section>
   );

@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { AlertTriangle, FileDown, Loader2, LockOpen, Printer } from "lucide-react";
 import { PageHeader } from "@/components/projects";
@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { fmtDate } from "@/lib/data";
 import { fmtDay, indiaNow } from "@/lib/room";
-import { closedFor, daysOf, dayState, exportProblem, exportRef, isLocked, lastPeriod, LOCK_DAYS, OTHER_WORK, periodProblem, periodTotals, showHours, type DayExport } from "@/lib/work";
+import { closedFor, daysOf, dayState, exportProblem, exportRef, isLocked, lastPeriod, LOCK_DAYS, OTHER_WORK, periodProblem, periodTotals, showDays, type DayExport } from "@/lib/work";
 import { exportPeriod, periodQuery, reopenExport } from "@/lib/work.functions";
 
 const isDate = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -26,8 +26,12 @@ export const Route = createFileRoute("/app/work-report")({
   component: WorkReport,
 });
 
-const th = "border-b-2 border-primary px-2 py-1.5 text-left font-semibold";
-const td = "border-b px-2 py-1.5 align-top";
+const bar = "border border-primary/30 bg-primary/5 px-3 py-1.5 text-left font-serif text-sm font-semibold text-primary";
+const th = "border border-primary/30 bg-muted/40 px-3 py-1.5 text-left text-xs font-semibold";
+const td = "border border-primary/30 px-3 py-1.5 align-top";
+
+/** Text for the margin of a printed page, as a CSS string. */
+const css = (t: string) => `"${t.replace(/[\\"<\n\r]/g, " ")}"`;
 
 function WorkReport() {
   const { me } = Route.useRouteContext();
@@ -51,6 +55,21 @@ function WorkReport() {
   // The newest export of exactly this period stands for as long as nothing in it has changed.
   const current = same[0] && !same[0].changed ? same[0] : undefined;
   const t = data && periodTotals(p.from, p.to, data.today, data.since, data.reports, data.holidays);
+  const leads = [...new Set(data?.teams.map((x) => x.lead).filter(Boolean))].join(", ");
+  const days = bad ? [] : daysOf(p.from, p.to);
+  // Part of the last day's rows, so the signatures never land on a page of their own.
+  const signatures = (
+    <tr><td colSpan={3} className="pt-6"><div className="grid grid-cols-2 border border-primary/30 text-xs">
+      <p className="px-3 pb-2 pt-14">Signature of <b>{data?.name}</b></p><p className="border-l border-primary/30 px-3 pb-2 pt-14">Signature of the lead{leads && <>, <b>{leads}</b></>}</p>
+    </div></td></tr>
+  );
+  const facts: [string, string][] = [
+    ["Name", data?.name ?? ""],
+    ["Team", data?.teams.map((x) => x.name).join(", ") || "Not in a team yet"],
+    ...(leads ? [["Lead", leads], ["Vertical", [...new Set(data?.teams.map((x) => x.vertical).filter(Boolean))].join(", ") || "None"]] as [string, string][] : []),
+    ["Reference", current ? exportRef(current) : "Not exported"],
+    current ? ["Exported", fmtTime(current.exported_at)] : ["Status", "Draft"],
+  ];
   const cannot = exportProblem(p.from, p.to, today);
 
   async function doExport() {
@@ -92,57 +111,71 @@ function WorkReport() {
       </div>
 
       {data && t && !bad && (
-        <article className="mx-auto max-w-[210mm] bg-white px-4 py-6 text-[13px] text-foreground shadow-md ring-1 ring-border sm:px-[14mm] sm:py-[12mm] print:max-w-none print:p-0 print:shadow-none print:ring-0">
-          <header className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-primary pb-4">
-            <img src="/nium-logo.png" alt="National Institute of Urban Management" width={433} height={116} className="h-auto w-44" />
-            <div className="sm:text-right print:text-right"><h2 className="font-serif text-xl font-bold leading-tight text-primary">Work Done Report</h2><p className="mt-1 text-sm">{fmtDate(p.from)} to {fmtDate(p.to)}</p></div>
+        <article className="mx-auto max-w-[210mm] space-y-6 bg-white px-4 py-6 text-[13px] text-foreground shadow-md ring-1 ring-border sm:px-[14mm] sm:py-[12mm] print:max-w-none print:p-0 print:shadow-none print:ring-0">
+          {/* In the page margins: whose report it is from page 2 on, and page numbers. */}
+          <style>{`@media print {
+            @page { margin: 16mm 12mm;
+              @top-left { content: ${css(`Work Done Report (continued): ${data.name}`)}; font: 600 9pt sans-serif; color: #1a3560; }
+              @top-right { content: ${css(`${fmtDate(p.from)} to ${fmtDate(p.to)} | ${current ? exportRef(current) : "DRAFT"}`)}; font: 9pt sans-serif; color: #444; }
+              @bottom-left { content: "Program Monitoring Center, NIUM"; font: 8pt sans-serif; color: #666; }
+              @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 8pt sans-serif; color: #666; } }
+            @page :first { @top-left { content: none; } @top-right { content: none; } }
+          }`}</style>
+
+          <header className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-primary pb-4">
+            <img src="/nium-logo.png" alt="National Institute of Urban Management" width={433} height={116} className="h-auto w-48" />
+            <div className="sm:text-right print:text-right"><h2 className="font-serif text-2xl font-bold leading-tight text-primary">Work Done Report</h2><p className="mt-1 text-sm font-medium">{fmtDate(p.from)} to {fmtDate(p.to)}</p></div>
           </header>
-          {current
-            ? <p className="mt-3 text-xs">Reference <b>{exportRef(current)}</b>, exported {fmtTime(current.exported_at)}</p>
-            : <p className="mt-3 rounded border-2 border-destructive px-3 py-1.5 text-center text-sm font-bold text-destructive">DRAFT: {same.length ? "changed after it was exported" : "not exported"}</p>}
-          <dl className="mt-3 grid gap-x-6 gap-y-1 border-b pb-3 text-xs sm:grid-cols-3 print:grid-cols-3">
-            {[["Name", data.name], ["Team", data.teams.map((x) => x.name).join(", ") || "None"], ["Lead", [...new Set(data.teams.map((x) => x.lead).filter(Boolean))].join(", ") || "None"]].map(([k, v]) => <div key={k}><dt className="text-muted-foreground">{k}</dt><dd className="font-medium">{v}</dd></div>)}
-          </dl>
-          <dl className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-md border bg-border sm:grid-cols-5 print:grid-cols-5">
-            {[["Days reported", t.worked], ["Hours", Number(t.hours.toFixed(2))], ["Leave", t.leave], ["Holidays", t.closed], ["Not filed", t.missing]].map(([k, v]) => <div key={k} className="bg-white px-3 py-2"><dt className="text-xs text-muted-foreground">{k}</dt><dd className="font-serif text-lg font-semibold tabular-nums">{v}</dd></div>)}
-          </dl>
+
+          {!current && <p className="rounded border-2 border-destructive px-3 py-1.5 text-center text-sm font-bold text-destructive">DRAFT: {same.length ? "changed after it was exported" : "not exported"}</p>}
+
+          <section className="print-break border border-primary/30">
+            <dl className="grid sm:grid-cols-2 print:grid-cols-2">
+              {facts.map(([k, v]) => <div key={k} className="-mb-px flex gap-3 border-b border-primary/30 px-3 py-1.5 sm:odd:border-r print:odd:border-r"><dt className="w-20 shrink-0 text-muted-foreground">{k}</dt><dd className="min-w-0 break-words font-semibold">{v}</dd></div>)}
+            </dl>
+            <dl className="grid grid-cols-2 border-t border-primary/30 bg-primary/5 sm:grid-cols-5 print:grid-cols-5">
+              {[["Days reported", t.worked], ["Projects", t.byProject.filter(([name]) => name !== OTHER_WORK).length], ["Leave", t.leave], ["Holidays", t.closed], ["Not filed", t.missing]].map(([k, v]) => <div key={k} className="flex flex-col-reverse px-2 py-2.5 text-center sm:border-l sm:border-primary/30 sm:first:border-l-0 print:border-l print:border-primary/30 print:first:border-l-0"><dt className="text-xs text-muted-foreground">{k}</dt><dd className={`font-serif text-xl font-semibold tabular-nums ${k === "Not filed" && v ? "text-destructive" : "text-primary"}`}>{v}</dd></div>)}
+            </dl>
+          </section>
 
           {t.byProject.length > 0 && (
-            <section className="print-break mt-5">
-              <h3 className="mb-1 font-serif text-base font-semibold text-primary">Hours by project</h3>
-              <ul className="divide-y border-y">{t.byProject.map(([name, h]) => <li key={name} className="flex justify-between gap-4 px-2 py-1.5"><span>{name}</span><span className="shrink-0 tabular-nums">{showHours(h)}</span></li>)}</ul>
-            </section>
+            <table className="w-full border-collapse">
+              <thead><tr><th colSpan={2} className={bar}>1. Projects worked on</th></tr></thead>
+              <tbody>
+                {t.byProject.map(([name, h]) => <tr key={name} className="print-break"><td className={td}>{name}</td><td className={`${td} w-28 text-right tabular-nums`}>{showDays(h)}</td></tr>)}
+              </tbody>
+            </table>
           )}
 
-          <section className="mt-5">
-            <h3 className="mb-1 font-serif text-base font-semibold text-primary">Day by day</h3>
-            <div className="overflow-x-auto print:overflow-visible">
-              <table className="w-full min-w-[36rem] border-collapse print:min-w-0">
-                <thead><tr><th className={`${th} w-28`}>Date</th><th className={th}>Work done</th><th className={`${th} w-14 text-right`}>Hours</th><th className={`${th} w-24`}>Status</th></tr></thead>
-                <tbody>
-                  {daysOf(p.from, p.to).map((d) => {
-                    const r = data.reports.find((x) => x.day === d);
-                    const state = dayState(d, data.today, data.since, r, data.holidays);
-                    if (!r?.entries.length)
-                      return <tr key={d} className="print-break"><td className={`${td} tabular-nums`}>{fmtDay(d)}</td><td colSpan={3} className={`${td} ${state === "missing" ? "font-medium text-destructive" : "text-muted-foreground"}`}>{state === "leave" ? "Leave" : state === "closed" ? closedFor(d, data.holidays) : state === "missing" ? "Not filed" : state === "due" ? "Not filed yet" : ""}</td></tr>;
-                    return (
-                      <Fragment key={d}>
-                        {r.entries.map((e, i) => (
-                          <tr key={i} className="print-break">
-                            <td className={`${td} tabular-nums`}>{i === 0 && <>{fmtDay(d)}{r.kind !== "Office" && <span className="block text-xs text-muted-foreground">{r.kind}</span>}</>}</td>
-                            <td className={td}><b className="font-medium">{e.project_name ?? OTHER_WORK}</b><span className="block whitespace-pre-line break-words">{e.work}</span>{i === r.entries.length - 1 && r.problem && <span className="mt-1 block whitespace-pre-line break-words text-xs"><b>Needs help:</b> {r.problem}</span>}</td>
-                            <td className={`${td} text-right tabular-nums`}>{e.hours}</td>
-                            <td className={td}>{e.done ? "Done" : "In progress"}</td>
-                          </tr>
-                        ))}
-                      </Fragment>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </section>
-          <footer className="print-break mt-14 grid grid-cols-2 gap-16 text-xs"><p className="border-t pt-1.5">Signature of {data.name}</p><p className="border-t pt-1.5">Signature of the lead</p></footer>
+          <div className="overflow-x-auto print:overflow-visible">
+            {/* The heading rows repeat on every page; each day is its own body, so it stays in one piece. */}
+            <table className="w-full min-w-[36rem] border-collapse print:min-w-0">
+              <thead>
+                <tr><th colSpan={3} className={bar}>{t.byProject.length ? "2" : "1"}. Day by day</th></tr>
+                <tr><th className={`${th} w-28`}>Date</th><th className={`${th} w-[34%]`}>Project</th><th className={th}>Work done</th></tr>
+              </thead>
+              {days.map((d) => {
+                const sign = d === p.to && signatures;
+                const r = data.reports.find((x) => x.day === d);
+                const state = dayState(d, data.today, data.since, r, data.holidays);
+                if (!r?.entries.length)
+                  return <tbody key={d} className="print-break"><tr className={state === "closed" ? "bg-muted/40" : ""}><td className={`${td} tabular-nums`}>{fmtDay(d)}</td><td colSpan={2} className={`${td} ${state === "missing" ? "font-medium text-destructive" : "text-muted-foreground"}`}>{state === "leave" ? "Leave" : state === "closed" ? closedFor(d, data.holidays) : state === "missing" ? "Not filed" : state === "due" ? "Not filed yet" : "No report"}</td></tr>{sign}</tbody>;
+                return (
+                  <tbody key={d} className="print-break">
+                    {r.entries.map((e, i) => (
+                      <tr key={i}>
+                        {i === 0 && <td rowSpan={r.entries.length} className={`${td} tabular-nums`}>{fmtDay(d)}{r.kind !== "Office" && <span className="block text-xs text-muted-foreground">{r.kind}</span>}</td>}
+                        <td className={`${td} font-medium`}>{e.project_name ?? OTHER_WORK}</td>
+                        <td className={td}><span className="block whitespace-pre-line break-words">{e.work}</span>{i === r.entries.length - 1 && r.problem && <span className="mt-1 block whitespace-pre-line break-words text-xs"><b>Needs help:</b> {r.problem}</span>}</td>
+                      </tr>
+                    ))}
+                    {sign}
+                  </tbody>
+                );
+              })}
+            </table>
+          </div>
+
         </article>
       )}
 

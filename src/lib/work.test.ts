@@ -63,24 +63,20 @@ describe("a period", () => {
     expect(exportProblem("2026-12-01", "2026-12-31", "2026-12-30")).toMatch(/isn't over/);
     expect(exportProblem("2026-12-01", "2026-12-30", "2026-12-30")).toBeNull();
   });
-  it("adds up its days and hours", () => {
-    const r = (day: string, kind: "Office" | "Leave", hours: number[]) => ({ id: day, user_id: "u", day, kind, problem: null, created_at: "", updated_at: "", entries: hours.map((h, i) => ({ project_id: null, project_name: i ? null : "A", work: "x", hours: h, done: true })) });
-    const t = periodTotals("2027-01-11", "2027-01-17", "2027-01-20", "2027-01-01", [r("2027-01-11", "Office", [4, 2.5]), r("2027-01-12", "Leave", [])], holidays);
-    expect(t).toMatchObject({ worked: 1, leave: 1, closed: 2, missing: 3, hours: 6.5, byProject: [["A", 4], ["Other office work", 2.5]] });
+  it("adds up its days and projects", () => {
+    const r = (day: string, kind: "Office" | "Leave", projects: (string | null)[]) => ({ id: day, user_id: "u", day, kind, problem: null, created_at: "", updated_at: "", entries: projects.map((project_name) => ({ project_id: null, project_name, work: "x" })) });
+    const t = periodTotals("2027-01-11", "2027-01-17", "2027-01-20", "2027-01-01", [r("2027-01-11", "Office", ["A", "A", null]), r("2027-01-13", "Office", ["A"]), r("2027-01-12", "Leave", [])], holidays);
+    expect(t).toMatchObject({ worked: 2, leave: 1, closed: 2, missing: 2, byProject: [["A", 2], ["Other office work", 1]] });
   });
 });
 
 describe("a daily report", () => {
-  const draft = (p: Partial<DayDraft>): DayDraft => ({ day: "2027-01-20", kind: "Office", problem: null, entries: [{ project_id: null, work: "Files", hours: 7.5, done: true }], ...p });
-  const line = (hours: number, work = "x") => ({ project_id: null, work, hours, done: false });
-  it("needs work and hours, except on leave", () => {
+  const draft = (p: Partial<DayDraft>): DayDraft => ({ day: "2027-01-20", kind: "Office", problem: null, entries: [{ project_id: null, work: "Files" }], ...p });
+  it("needs work, except on leave", () => {
     expect(draftProblem(draft({}))).toBeNull();
     expect(draftProblem(draft({ kind: "Leave", entries: [] }))).toBeNull();
     expect(draftProblem(draft({ entries: [] }))).toMatch(/at least one/);
-    expect(draftProblem(draft({ entries: [line(2, " ")] }))).toMatch(/what was done/);
-    expect(draftProblem(draft({ entries: [line(NaN)] }))).toMatch(/hours/);
-    expect(draftProblem(draft({ entries: [line(0.1)] }))).toMatch(/quarters/);
-    expect(draftProblem(draft({ entries: [line(9), line(8)] }))).toMatch(/more than 16/);
+    expect(draftProblem(draft({ entries: [{ project_id: null, work: " " }] }))).toMatch(/what was done/);
   });
 });
 

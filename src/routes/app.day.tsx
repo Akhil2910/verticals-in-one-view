@@ -7,11 +7,10 @@ import { PageHeader } from "@/components/projects";
 import { card, selectCls } from "@/components/ra/common";
 import { fmtTime, MonthCalendar, ReportLines } from "@/components/work";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { monthOf } from "@/lib/ra";
 import { fmtDay, indiaNow } from "@/lib/room";
-import { ACCESS_WORDS, closedFor, dayAccess, DAY_KINDS, dayState, draftProblem, EDIT_DAYS, hoursOf, locksOn, MAX_LINES, optionalOn, OTHER_WORK, showHours, type DayDraft, type DayExport, type DayReport, type Holiday } from "@/lib/work";
+import { ACCESS_WORDS, closedFor, dayAccess, DAY_KINDS, dayState, draftProblem, EDIT_DAYS, locksOn, MAX_LINES, optionalOn, OTHER_WORK, type DayDraft, type DayExport, type DayReport, type Holiday } from "@/lib/work";
 import { myMonthQuery, saveDay } from "@/lib/work.functions";
 
 export const Route = createFileRoute("/app/day")({
@@ -56,7 +55,7 @@ function MyDay() {
 
 const readers = (teams: { lead: string | null; vertical: string | null }[]) => [...new Set(teams.flatMap((t) => [t.lead ?? "your team's lead", ...(t.vertical ? [`the head of ${t.vertical}`] : [])]))].join(", ");
 
-type MonthData = { today: string; since: string | null; reports: DayReport[]; holidays: Holiday[]; exports: DayExport[]; projects: { id: string; name: string }[]; last: DayReport | null };
+type MonthData = { today: string; since: string | null; reports: DayReport[]; holidays: Holiday[]; exports: DayExport[]; projects: { id: string; name: string; vertical: string; own: boolean }[]; last: DayReport | null };
 
 function daysMissing(d: MonthData, month: string) {
   let n = 0;
@@ -67,14 +66,16 @@ function daysMissing(d: MonthData, month: string) {
   return n;
 }
 
-type Line = { project_id: string | null; work: string; hours: string; done: boolean };
-const blank = (project_id: string | null): Line => ({ project_id, work: "", hours: "", done: false });
-const toLines = (r: DayReport): Line[] => r.entries.map((e) => ({ project_id: e.project_id, work: e.work, hours: String(e.hours), done: e.done }));
+/** `project` is a project id, OTHER for other office work, or empty while nothing is chosen. */
+type Line = { project: string; work: string };
+const OTHER = "other";
+const blank: Line = { project: "", work: "" };
+const toLines = (r: DayReport): Line[] => r.entries.map((e) => ({ project: e.project_id ?? OTHER, work: e.work }));
 
 function DayForm({ day, report, data, onDirty }: { day: string; report: DayReport | undefined; data: MonthData; onDirty: (d: boolean) => void }) {
   const qc = useQueryClient();
   const [kind, setKind] = useState(report?.kind ?? "Office");
-  const [lines, setLines] = useState<Line[]>(report?.entries.length ? toLines(report) : [blank(data.projects[0]?.id ?? null)]);
+  const [lines, setLines] = useState<Line[]>(report?.entries.length ? toLines(report) : [blank]);
   const [problem, setProblem] = useState(report?.problem ?? "");
   const [busy, setBusy] = useState(false);
   const [tried, setTried] = useState(false);
@@ -85,10 +86,10 @@ function DayForm({ day, report, data, onDirty }: { day: string; report: DayRepor
   const optional = optionalOn(day, data.holidays);
   const access = dayAccess(day, data.today, new Date(), data.exports);
   const locks = locksOn(day, data.exports);
-  // A project this report already names stays on offer after its team changes.
-  const projects = [...data.projects, ...(report?.entries ?? []).filter((e) => e.project_id && !data.projects.some((p) => p.id === e.project_id)).map((e) => ({ id: e.project_id!, name: e.project_name ?? "" }))].filter((p, i, all) => all.findIndex((x) => x.id === p.id) === i);
-  const draft: DayDraft = { day, kind, problem: problem.trim() || null, entries: lines.map((l) => ({ ...l, work: l.work.trim(), hours: Number(l.hours) })) };
-  const wrong = draftProblem(draft);
+  const own = data.projects.filter((p) => p.own);
+  const verticals = [...new Set(data.projects.filter((p) => !p.own).map((p) => p.vertical))];
+  const draft: DayDraft = { day, kind, problem: problem.trim() || null, entries: lines.map((l) => ({ project_id: l.project === OTHER || !l.project ? null : l.project, work: l.work.trim() })) };
+  const wrong = kind !== "Leave" && lines.some((l) => !l.project) ? `Choose a project on every line, or “${OTHER_WORK}”.` : draftProblem(draft);
   const put = (i: number, patch: Partial<Line>) => { touch(); setLines((all) => all.map((l, j) => (j === i ? { ...l, ...patch } : l))); };
 
   async function save(e: React.FormEvent) {
@@ -117,7 +118,7 @@ function DayForm({ day, report, data, onDirty }: { day: string; report: DayRepor
       <section className={card}>
         {heading}
         <div className="space-y-3 p-5 text-sm">
-          {report ? <><p className="font-medium">{report.kind}{report.entries.length > 0 && `, ${showHours(hoursOf(report.entries))}`}</p><ReportLines r={report} /></> : <p className="text-muted-foreground">No report for this day.</p>}
+          {report ? <><p className="font-medium">{report.kind}</p><ReportLines r={report} /></> : <p className="text-muted-foreground">No report for this day.</p>}
           <p className="text-xs text-muted-foreground">{ACCESS_WORDS[access]}</p>
         </div>
       </section>
@@ -141,21 +142,20 @@ function DayForm({ day, report, data, onDirty }: { day: string; report: DayRepor
             {lines.map((l, i) => (
               <div key={i} className="space-y-2 rounded-lg border bg-muted/20 p-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <select aria-label={`Line ${i + 1}: project`} className={`${selectCls} min-w-0 flex-1 basis-56`} value={l.project_id ?? ""} onChange={(e) => put(i, { project_id: e.target.value || null })}>
-                    {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                    <option value="">{OTHER_WORK}</option>
+                  <select aria-label={`Line ${i + 1}: project`} aria-invalid={tried && !l.project} className={`${selectCls} min-w-0 flex-1 basis-56 aria-[invalid=true]:border-destructive`} value={l.project} onChange={(e) => put(i, { project: e.target.value })}>
+                    <option value="">Choose the project</option>
+                    <option value={OTHER}>{OTHER_WORK} (no project)</option>
+                    {own.length > 0 && <optgroup label="My team's projects">{own.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</optgroup>}
+                    {verticals.map((v) => <optgroup key={v} label={v}>{data.projects.filter((p) => !p.own && p.vertical === v).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</optgroup>)}
                   </select>
-                  <label className="flex items-center gap-2 text-sm">Hours<Input type="number" inputMode="decimal" min={0.25} max={16} step={0.25} aria-label={`Line ${i + 1}: hours`} aria-invalid={tried && !(Number(l.hours) > 0)} value={l.hours} onChange={(e) => put(i, { hours: e.target.value })} className="w-20" /></label>
-                  <select aria-label={`Line ${i + 1}: status`} className={`${selectCls} !w-32`} value={l.done ? "1" : ""} onChange={(e) => put(i, { done: !!e.target.value })}><option value="">In progress</option><option value="1">Done</option></select>
                   {lines.length > 1 && <Button type="button" variant="ghost" size="icon" aria-label={`Remove line ${i + 1}`} onClick={() => { touch(); setLines(lines.filter((_, j) => j !== i)); }}><Trash2 className="h-4 w-4" /></Button>}
                 </div>
                 <Textarea rows={2} maxLength={1000} aria-label={`Line ${i + 1}: work done`} aria-invalid={tried && !l.work.trim()} placeholder="What you did, e.g. Checked the DPR drawings and sent comments to the consultant" value={l.work} onChange={(e) => put(i, { work: e.target.value })} />
               </div>
             ))}
             <div className="flex flex-wrap items-center gap-2">
-              {lines.length < MAX_LINES && <Button type="button" variant="outline" size="sm" onClick={() => { touch(); setLines([...lines, blank(lines.at(-1)!.project_id)]); }}><Plus className="h-4 w-4" />Add another work</Button>}
-              {!report && data.last && data.last.day !== day && <Button type="button" variant="ghost" size="sm" title="Copies the lines, so you only change what is different" onClick={() => { touch(); setKind(data.last!.kind); setLines(toLines(data.last!).map((l) => ({ ...l, project_id: projects.some((p) => p.id === l.project_id) ? l.project_id : null }))); }}><CopyPlus className="h-4 w-4" />Copy from {fmtDay(data.last.day)}</Button>}
-              <span className="ml-auto text-sm font-medium tabular-nums">Total {showHours(hoursOf(draft.entries))}</span>
+              {lines.length < MAX_LINES && <Button type="button" variant="outline" size="sm" onClick={() => { touch(); setLines([...lines, blank]); }}><Plus className="h-4 w-4" />Add another work</Button>}
+              {!report && data.last && data.last.day !== day && <Button type="button" variant="ghost" size="sm" title="Copies the lines, so you only change what is different" onClick={() => { touch(); setKind(data.last!.kind); setLines(toLines(data.last!)); }}><CopyPlus className="h-4 w-4" />Copy from {fmtDay(data.last.day)}</Button>}
             </div>
           </div>
         )}

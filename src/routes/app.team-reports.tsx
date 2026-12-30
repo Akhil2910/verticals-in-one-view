@@ -13,7 +13,7 @@ import { fmtDate, homeFor } from "@/lib/data";
 import { monthOf } from "@/lib/ra";
 import { addDays, fmtDay, indiaNow } from "@/lib/room";
 import { readsProjects } from "@/lib/types";
-import { closedFor, dayState, hoursOf, lastPeriod, optionalOn, OTHER_WORK, periodProblem, periodTotals, showHours, type DayReport, type DayState } from "@/lib/work";
+import { closedFor, dayState, lastPeriod, optionalOn, OTHER_WORK, periodProblem, periodTotals, type DayReport, type DayState } from "@/lib/work";
 import { getTeamPeriod, personMonthQuery, teamDayQuery } from "@/lib/work.functions";
 import { downloadXlsx, type Cell } from "@/lib/xlsx";
 
@@ -92,7 +92,7 @@ function TeamReports() {
                   <span className="text-xs text-muted-foreground">{r.teams.map((t) => t.name).join(", ")}</span>
                   <span className="ml-auto flex items-baseline gap-3 text-sm">
                     {r.missed > 0 && <span className="text-xs text-muted-foreground" title="Working days without a report in the 30 days before">{r.missed} missed in 30 days</span>}
-                    {r.report ? <span className="font-medium">{r.report.kind}{r.report.entries.length > 0 && <span className="tabular-nums">, {showHours(hoursOf(r.report.entries))}</span>}</span>
+                    {r.report ? <span className="font-medium">{r.report.kind}</span>
                       : <span className={r.state === "missing" ? "font-medium text-destructive" : "text-muted-foreground"}>{r.state === "missing" ? "Not filed" : r.state === "due" ? "Not filed yet" : r.state === "closed" ? "Holiday" : "Not in a team then"}</span>}
                   </span>
                 </div>
@@ -119,16 +119,16 @@ function ExportTeams({ today, teams, team: start }: { today: string; teams: { id
     try {
       const d = await getTeamPeriod({ data: p });
       const people = d.people.filter((x) => !team || x.teams.some((t) => t.id === team));
-      const header = kind === "summary" ? ["Name", "Teams", "Days reported", "Leave", "Not filed", "Hours"] : ["Name", "Date", "Day", "Type", "Project", "Work done", "Hours", "Status", "Needs help"];
+      const header = kind === "summary" ? ["Name", "Teams", "Days reported", "Leave", "Not filed"] : ["Name", "Date", "Day", "Type", "Project", "Work done", "Needs help"];
       const rows = people.flatMap((x): Cell[][] => {
         const own = d.reports.filter((r) => r.user_id === x.id).sort((a, b) => a.day.localeCompare(b.day));
         if (kind === "summary") {
           const t = periodTotals(p.from, p.to, d.today, x.since, own, d.holidays);
-          return [[x.name, x.teams.map((k) => k.name).join(", "), t.worked, t.leave, t.missing, t.hours]];
+          return [[x.name, x.teams.map((k) => k.name).join(", "), t.worked, t.leave, t.missing]];
         }
         return own.flatMap((r): Cell[][] => {
           const first: Cell[] = [x.name, fmtDate(r.day), fmtDay(r.day, { weekday: "short" }), r.kind];
-          return r.entries.length ? r.entries.map((e, i) => [...first, e.project_name ?? OTHER_WORK, e.work, e.hours, e.done ? "Done" : "In progress", i ? null : r.problem]) : [[...first, null, null, null, null, r.problem]];
+          return r.entries.length ? r.entries.map((e, i) => [...first, e.project_name ?? OTHER_WORK, e.work, i ? null : r.problem]) : [[...first, null, null, r.problem]];
         });
       });
       if (!rows.length) toast.error("No reports in this period.");
@@ -153,10 +153,9 @@ function ExportTeams({ today, teams, team: start }: { today: string; teams: { id
 function PersonMonth({ person, start }: { person: { id: string; name: string }; start: string }) {
   const [month, setMonth] = useState(start);
   const { data, error } = useQuery({ ...personMonthQuery(person.id, month), placeholderData: keepPreviousData });
-  const total = hoursOf(data?.reports.flatMap((r) => r.entries) ?? []);
   return (
     <div className="space-y-4">
-      <div><DialogTitle className="font-serif">{person.name}</DialogTitle><DialogDescription>{data ? `${data.reports.length} ${data.reports.length === 1 ? "report" : "reports"}, ${showHours(total)} this month` : "Loading…"}</DialogDescription><Button asChild variant="outline" size="sm" className="mt-3"><Link to="/app/work-report" search={{ person: person.id }}><FileDown className="h-4 w-4" />Report for a period (PDF)</Link></Button></div>
+      <div><DialogTitle className="font-serif">{person.name}</DialogTitle><DialogDescription>{data ? `${data.reports.length} ${data.reports.length === 1 ? "report" : "reports"} this month` : "Loading…"}</DialogDescription><Button asChild variant="outline" size="sm" className="mt-3"><Link to="/app/work-report" search={{ person: person.id }}><FileDown className="h-4 w-4" />Report for a period (PDF)</Link></Button></div>
       {error && <p className="text-sm text-destructive">{error.message}</p>}
       {data && (
         <div className="grid items-start gap-4 sm:grid-cols-[18rem_minmax(0,1fr)]">
@@ -165,7 +164,7 @@ function PersonMonth({ person, start }: { person: { id: string; name: string }; 
             {!data.reports.length && <li className="text-sm text-muted-foreground">No reports this month.</li>}
             {data.reports.map((r) => (
               <li key={r.id} className="space-y-1.5">
-                <p className="text-sm font-medium">{fmtDay(r.day)} <span className="font-normal text-muted-foreground">{r.kind}{r.entries.length > 0 && `, ${showHours(hoursOf(r.entries))}`}</span></p>
+                <p className="text-sm font-medium">{fmtDay(r.day)} <span className="font-normal text-muted-foreground">{r.kind}</span></p>
                 <ReportLines r={r} />
               </li>
             ))}

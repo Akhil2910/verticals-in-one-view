@@ -32,7 +32,9 @@ export const getMyMonth = createServerFn({ method: "GET" })
       db()<{ day: string }[]>`select day from day_reports where user_id = ${me.id} and kind <> 'Leave' and day < ${today} order by day desc limit 1`,
     ]);
     const lastReport = last[0] ? (await reportsOf([me.id], last[0].day, last[0].day))[0] : undefined;
-    const projects = [...new Map(mine.flatMap((t) => t.projects).map((x) => [x.id, x])).values()].sort((a, b) => a.name.localeCompare(b.name));
+    // Every project can be chosen, by name only: people help on projects outside their own team.
+    const own = new Set(mine.flatMap((t) => t.projects).map((x) => x.id));
+    const projects = (await db()<{ id: string; name: string; vertical: string }[]>`select p.id, p.name, v.name as vertical from projects p join verticals v on v.id = p.vertical_id order by v.name, p.name`).map((p) => ({ ...p, own: own.has(p.id) }));
     const since = mine.flatMap((t) => t.members.filter((m) => m.id === me.id).map((m) => m.since)).sort()[0] ?? null;
     return { today, reports, holidays, exports, projects, since, last: lastReport ?? null, teams: mine.map((t) => ({ name: t.name, lead: t.lead, vertical: t.vertical })) };
   });
@@ -45,29 +47,26 @@ export const saveDay = createServerFn({ method: "POST" })
         day: date,
         kind: z.enum(DAY_KINDS),
         problem: z.string().trim().max(1000).nullable().transform((s) => s || null),
-        entries: z.array(z.object({ project_id: id.nullable(), work: z.string().trim().max(1000), hours: z.number(), done: z.boolean() })).max(MAX_LINES),
+        entries: z.array(z.object({ project_id: id.nullable(), work: z.string().trim().max(1000) })).max(MAX_LINES),
       })
       .parse(d),
   )
   .handler(async ({ data }) => {
-    const { db, requireUser, allTeams, exportsOf } = await server();
+    const { db, requireUser, exportsOf } = await server();
     const me = await requireUser();
     const access = dayAccess(data.day, indiaNow().date, new Date(), await exportsOf(me.id));
     const wrong = access !== "open" ? ACCESS_WORDS[access] : draftProblem(data);
     if (wrong) throw new Error(wrong);
     const entries = data.kind === "Leave" ? [] : data.entries;
-    const names = new Map((await allTeams()).filter((t) => t.members.some((m) => m.id === me.id)).flatMap((t) => t.projects).map((p) => [p.id, p.name]));
+    const names = new Map((await db()<{ id: string; name: string }[]>`select id, name from projects`).map((p) => [p.id, p.name]));
     await db().begin(async (tx) => {
       const [r] = await tx<{ id: string }[]>`
         insert into day_reports (user_id, user_name, day, kind, problem) values (${me.id}, ${me.full_name ?? me.email}, ${data.day}, ${data.kind}, ${data.problem})
         on conflict (user_id, day) do update set kind = excluded.kind, problem = excluded.problem, user_name = excluded.user_name, updated_at = now() returning id`;
-      // A project already on this report stays allowed after the person leaves its team.
-      for (const e of await tx<{ project_id: string; project_name: string }[]>`select project_id, project_name from day_entries where report_id = ${r!.id} and project_id is not null`)
-        if (!names.has(e.project_id)) names.set(e.project_id, e.project_name);
-      if (entries.some((e) => e.project_id && !names.has(e.project_id))) throw new Error("Choose a project of your own team, or “Other office work”.");
+      if (entries.some((e) => e.project_id && !names.has(e.project_id))) throw new Error("A project chosen here no longer exists. Reload the page and choose again.");
       await tx`delete from day_entries where report_id = ${r!.id}`;
       if (entries.length)
-        await tx`insert into day_entries ${tx(entries.map((e, i) => ({ report_id: r!.id, position: i, project_id: e.project_id, project_name: e.project_id ? names.get(e.project_id)! : null, work: e.work, hours: e.hours, done: e.done })))}`;
+        await tx`insert into day_entries ${tx(entries.map((e, i) => ({ report_id: r!.id, position: i, project_id: e.project_id, project_name: e.project_id ? names.get(e.project_id)! : null, work: e.work })))}`;
     });
     return { ok: true };
   });
@@ -167,16 +166,16 @@ export const getPersonMonth = createServerFn({ method: "GET" })
   });
 export const personMonthQuery = (user_id: string, m: string) => queryOptions({ queryKey: ["work", "person", user_id, m], queryFn: () => getPersonMonth({ data: { user_id, month: m } }) });
 
-/** Hours reported on one project, by person: for whoever can open the project. */
-export const getProjectHours = createServerFn({ method: "GET" })
+/** Days reported on one project, by person: for whoever can open the project. */
+export const getProjectDays = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => z.object({ project_id: id }).parse(d))
   .handler(async ({ data }) => {
     const { db, requireUser } = await server();
     const me = await requireUser(PROJECT_ROLES);
     const [p] = await db()<{ vertical_id: string }[]>`select vertical_id from projects where id = ${data.project_id}`;
     if (!p || (me.role === "vertical_head" && p.vertical_id !== me.vertical_id)) throw new Error("Project not found.");
-    return db()<{ name: string; hours: number; last: string }[]>`
-      select r.user_name as name, sum(e.hours) as hours, max(r.day) as last from day_entries e join day_reports r on r.id = e.report_id
+    return db()<{ name: string; days: number; last: string }[]>`
+      select r.user_name as name, count(distinct r.day)::int as days, max(r.day) as last from day_entries e join day_reports r on r.id = e.report_id
       where e.project_id = ${data.project_id} group by coalesce(r.user_id::text, r.user_name), r.user_name order by 2 desc`;
   });
 
