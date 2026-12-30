@@ -1,17 +1,18 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, FileDown, Loader2, LockOpen, Printer } from "lucide-react";
+import { AlertTriangle, Eye, FileDown, Loader2, LockOpen, Pencil, Printer } from "lucide-react";
 import { PageHeader } from "@/components/projects";
 import { card } from "@/components/ra/common";
+import { DetailsDialog } from "@/components/staff-details";
 import { fmtTime, PeriodPicker } from "@/components/work";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { fmtDate } from "@/lib/data";
 import { fmtDay, indiaNow } from "@/lib/room";
-import { closedFor, daysOf, dayState, exportProblem, exportRef, isLocked, lastPeriod, LOCK_DAYS, OTHER_WORK, periodProblem, periodTotals, showDays, type DayExport } from "@/lib/work";
-import { exportPeriod, periodQuery, reopenExport } from "@/lib/work.functions";
+import { closedFor, daysOf, dayState, exportProblem, exportRef, isLocked, lastPeriod, LOCK_DAYS, mergeDetails, OTHER_WORK, periodProblem, periodTotals, showDays, type DayExport } from "@/lib/work";
+import { exportPeriod, periodQuery, periodsQuery, reopenExport } from "@/lib/work.functions";
 
 const isDate = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
@@ -44,9 +45,14 @@ function WorkReport() {
   const person = search.person ?? null;
   const bad = periodProblem(p.from, p.to);
   const { data, error } = useQuery({ ...periodQuery(person, p.from, p.to), enabled: !bad });
+  const periods = useQuery(periodsQuery(person));
   const [asking, setAsking] = useState(false);
+  const [editing, setEditing] = useState(false);
+  // Set by "Download" in the list of months: acted on once that month is on the page.
+  const [wanted, setWanted] = useState(false);
   const [busy, setBusy] = useState(false);
-  const choose = (n: { from: string; to: string }) => {
+  const choose = ({ from, to }: { from: string; to: string }) => {
+    const n = { from, to };
     setP(n);
     if (!periodProblem(n.from, n.to)) navigate({ search: (s) => ({ ...s, ...n }), replace: true });
   };
@@ -56,21 +62,35 @@ function WorkReport() {
   const current = same[0] && !same[0].changed ? same[0] : undefined;
   const t = data && periodTotals(p.from, p.to, data.today, data.since, data.reports, data.holidays);
   const leads = [...new Set(data?.teams.map((x) => x.lead).filter(Boolean))].join(", ");
+  const details = data && mergeDetails(current?.details, data.details);
+  // What the person left empty comes from their team.
+  const officer = details?.reporting_to || leads;
+  const section = details?.section || [...new Set(data?.teams.map((x) => x.vertical).filter(Boolean))].join(", ");
   const days = bad ? [] : daysOf(p.from, p.to);
   // Part of the last day's rows, so the signatures never land on a page of their own.
   const signatures = (
     <tr><td colSpan={3} className="pt-6"><div className="grid grid-cols-2 border border-primary/30 text-xs">
-      <p className="px-3 pb-2 pt-14">Signature of <b>{data?.name}</b></p><p className="border-l border-primary/30 px-3 pb-2 pt-14">Signature of the lead{leads && <>, <b>{leads}</b></>}</p>
+      <p className="px-3 pb-2 pt-14">Signature of <b>{data?.name}</b></p><p className="border-l border-primary/30 px-3 pb-2 pt-14">Signature of the reporting officer{officer && <>, <b>{officer}</b></>}</p>
     </div></td></tr>
   );
   const facts: [string, string][] = [
     ["Name", data?.name ?? ""],
-    ["Team", data?.teams.map((x) => x.name).join(", ") || "Not in a team yet"],
-    ...(leads ? [["Lead", leads], ["Vertical", [...new Set(data?.teams.map((x) => x.vertical).filter(Boolean))].join(", ") || "None"]] as [string, string][] : []),
+    ["Designation", details?.designation || "Not given"],
+    ...([["Employee ID", details?.employee_id], ["Section", section], ["Reporting to", officer]] as [string, string | null | undefined][]).filter((x): x is [string, string] => !!x[1]),
     ["Reference", current ? exportRef(current) : "Not exported"],
     current ? ["Exported", fmtTime(current.exported_at)] : ["Status", "Draft"],
   ];
   const cannot = exportProblem(p.from, p.to, today);
+
+  const ready = !!data;
+  const mustExport = !!data?.own && !current;
+  useEffect(() => {
+    if (!wanted || !ready) return;
+    setWanted(false);
+    if (mustExport) setAsking(true);
+    else setTimeout(() => window.print(), 300);
+  }, [wanted, ready, mustExport]);
+  const editDetails = data?.own || me.role === "admin";
 
   async function doExport() {
     setBusy(true);
@@ -96,6 +116,7 @@ function WorkReport() {
     <div className="space-y-5">
       <div className="no-print space-y-5">
         <PageHeader eyebrow="Daily work" title={data && !data.own ? `Work done report: ${data.name}` : "Monthly report"} description={data && !data.own ? "Everything this person reported in the period you choose." : "Choose a period, check it, then export it as a PDF."}>
+          {data && editDetails && <Button variant="outline" onClick={() => setEditing(true)}><Pencil className="h-4 w-4" />{data.own ? "My details" : "Edit details"}</Button>}
           {data && (data.own
             ? current
               ? <Button onClick={() => window.print()}><Printer className="h-4 w-4" />Print or save PDF again</Button>
@@ -107,6 +128,28 @@ function WorkReport() {
           {(bad || (data?.own && cannot)) && <p className="text-sm text-destructive">{bad ?? cannot}</p>}
           {same[0] && !current && <p className="flex items-start gap-2 rounded-lg bg-alert/10 px-3 py-2 text-sm"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-alert" />{same[0].changed} {same[0].changed === 1 ? "day was" : "days were"} changed after the PDF {exportRef(same[0])} was exported. {data?.own ? "That PDF is out of date, so export again." : "Ask for a new PDF, or use this page."}</p>}
         </div>
+        {data?.own && !data.details.designation && <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-brand/10 px-4 py-3 text-sm">Your designation is not on the report yet.<button type="button" onClick={() => setEditing(true)} className="font-medium text-brand hover:underline">Add your details</button></p>}
+        {!!periods.data?.length && (
+          <section className={card}>
+            <header className="border-b bg-muted/40 px-5 py-3"><h2 className="font-serif text-base font-semibold">Month by month</h2><p className="text-xs text-muted-foreground">Every month from the first report, 22nd to 21st.</p></header>
+            <ul className="max-h-72 divide-y overflow-y-auto text-sm">
+              {periods.data.map((m) => {
+                const e = data?.exports.find((x) => x.from_day === m.from && x.to_day === m.to);
+                const on = m.from === p.from && m.to === p.to;
+                return (
+                  <li key={m.from} className={`flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-2 ${on ? "bg-primary/5" : ""}`}>
+                    <span className="w-full font-medium sm:w-52">{fmtDate(m.from)} to {fmtDate(m.to)}</span>
+                    <span className="w-full text-muted-foreground sm:w-auto sm:min-w-0 sm:flex-1">{showDays(m.reports)} reported{m.running ? ", still running" : e ? e.changed ? ", changed after export" : `, exported ${fmtTime(e.exported_at)}` : ", not exported"}</span>
+                    <span className="-ml-3 flex gap-1 sm:ml-0">
+                      <Button variant="ghost" size="sm" onClick={() => choose(m)} aria-label={`View ${fmtDate(m.from)} to ${fmtDate(m.to)}`}><Eye className="h-4 w-4" />View</Button>
+                      <Button variant="outline" size="sm" disabled={!data} onClick={() => { choose(m); setWanted(true); }} aria-label={`Download ${fmtDate(m.from)} to ${fmtDate(m.to)}`}><FileDown className="h-4 w-4" />Download</Button>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
         {error && <p className="rounded-lg border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm">{error.message}</p>}
       </div>
 
@@ -131,7 +174,7 @@ function WorkReport() {
 
           <section className="print-break border border-primary/30">
             <dl className="grid sm:grid-cols-2 print:grid-cols-2">
-              {facts.map(([k, v]) => <div key={k} className="-mb-px flex gap-3 border-b border-primary/30 px-3 py-1.5 sm:odd:border-r print:odd:border-r"><dt className="w-20 shrink-0 text-muted-foreground">{k}</dt><dd className="min-w-0 break-words font-semibold">{v}</dd></div>)}
+              {facts.map(([k, v]) => <div key={k} className="-mb-px flex gap-3 border-b border-primary/30 px-3 py-1.5 sm:odd:border-r sm:last:odd:col-span-2 sm:last:odd:border-r-0 print:odd:border-r print:last:odd:col-span-2 print:last:odd:border-r-0"><dt className="w-24 shrink-0 text-muted-foreground">{k}</dt><dd className="min-w-0 break-words font-semibold">{v}</dd></div>)}
             </dl>
             <dl className="grid grid-cols-2 border-t border-primary/30 bg-primary/5 sm:grid-cols-5 print:grid-cols-5">
               {[["Days reported", t.worked], ["Projects", t.byProject.filter(([name]) => name !== OTHER_WORK).length], ["Leave", t.leave], ["Holidays", t.closed], ["Not filed", t.missing]].map(([k, v]) => <div key={k} className="flex flex-col-reverse px-2 py-2.5 text-center sm:border-l sm:border-primary/30 sm:first:border-l-0 print:border-l print:border-primary/30 print:first:border-l-0"><dt className="text-xs text-muted-foreground">{k}</dt><dd className={`font-serif text-xl font-semibold tabular-nums ${k === "Not filed" && v ? "text-destructive" : "text-primary"}`}>{v}</dd></div>)}
@@ -201,6 +244,7 @@ function WorkReport() {
         </section>
       )}
 
+      <Dialog open={editing} onOpenChange={setEditing}><DialogContent className="max-w-xl"><DetailsDialog userId={person} onDone={() => setEditing(false)} /></DialogContent></Dialog>
       <Dialog open={asking} onOpenChange={setAsking}>
         <DialogContent className="max-w-md">
           <DialogTitle className="font-serif">Export {fmtDate(p.from)} to {fmtDate(p.to)}?</DialogTitle>

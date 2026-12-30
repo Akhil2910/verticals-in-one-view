@@ -40,7 +40,15 @@ export function closedFor(date: string, holidays: Holiday[]) {
 
 export const optionalOn = (date: string, holidays: Holiday[]) => holidays.filter((h) => h.day === date && h.optional).map((h) => h.name).join(", ") || null;
 
-export type DayExport = { id: string; from_day: string; to_day: string; exported_at: string; locks_at: string; reopened_at: string | null; reopened_by: string | null; /** Reports of the period changed since. */ changed: number };
+export type StaffDetails = { designation: string | null; employee_id: string | null; section: string | null; reporting_to: string | null };
+/** Details kept with an export win; what was empty then is filled from today's. */
+export const mergeDetails = (kept: StaffDetails | null | undefined, now: StaffDetails): StaffDetails => ({
+  designation: kept?.designation || now.designation,
+  employee_id: kept?.employee_id || now.employee_id,
+  section: kept?.section || now.section,
+  reporting_to: kept?.reporting_to || now.reporting_to,
+});
+export type DayExport = { id: string; from_day: string; to_day: string; exported_at: string; locks_at: string; reopened_at: string | null; reopened_by: string | null; /** The person's details on that day; null on older exports. */ details: StaffDetails | null; /** Reports of the period changed since. */ changed: number };
 /** The number printed on the PDF. */
 export const exportRef = (e: Pick<DayExport, "id">) => `DWR-${e.id.slice(0, 8).toUpperCase()}`;
 const covers = (e: Pick<DayExport, "from_day" | "to_day">, day: string) => e.from_day <= day && day <= e.to_day;
@@ -66,6 +74,13 @@ export const locksOn = (day: string, exports: DayExport[]) => exports.filter((e)
 export function lastPeriod(today: string) {
   const end = `${Number(today.slice(8)) >= 21 ? today.slice(0, 7) : addDays(`${today.slice(0, 7)}-01`, -1).slice(0, 7)}-21`;
   return { from: `${addDays(`${end.slice(0, 7)}-01`, -1).slice(0, 7)}-22`, to: end };
+}
+/** The 22nd to 21st periods from the first report until today, newest first. The running one ends today. */
+export function officePeriods(first: string, today: string, max = 36) {
+  const last = lastPeriod(today);
+  const list: { from: string; to: string; running: boolean }[] = last.to === today ? [] : [{ from: addDays(last.to, 1), to: today, running: true }];
+  for (let p = last; p.to >= first && list.length < max; p = lastPeriod(addDays(p.from, -1))) list.push({ ...p, running: false });
+  return list;
 }
 export function daysOf(from: string, to: string) {
   const days: string[] = [];

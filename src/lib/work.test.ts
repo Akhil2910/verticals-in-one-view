@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { closedFor, dayAccess, dayState, draftProblem, editsTeam, exportProblem, findProjects, lastPeriod, periodProblem, periodTotals, optionalOn, seesTeam, type DayDraft, type DayExport, type Holiday } from "./work";
+import { closedFor, dayAccess, dayState, draftProblem, editsTeam, exportProblem, findProjects, lastPeriod, mergeDetails, officePeriods, periodProblem, periodTotals, optionalOn, seesTeam, type DayDraft, type DayExport, type Holiday } from "./work";
 
 const holidays: Holiday[] = [
   { id: "1", day: "2027-01-14", name: "Bhogi", optional: false },
@@ -30,7 +30,7 @@ describe("working days", () => {
 describe("changing a report", () => {
   const today = "2026-12-23";
   const now = new Date("2026-12-23T06:00:00Z");
-  const exp = (p: Partial<DayExport>): DayExport => ({ id: "e", from_day: "2026-11-22", to_day: "2026-12-21", exported_at: "2026-12-22T06:00:00Z", locks_at: "2026-12-24T06:00:00Z", reopened_at: null, reopened_by: null, changed: 0, ...p });
+  const exp = (p: Partial<DayExport>): DayExport => ({ id: "e", from_day: "2026-11-22", to_day: "2026-12-21", exported_at: "2026-12-22T06:00:00Z", locks_at: "2026-12-24T06:00:00Z", reopened_at: null, reopened_by: null, details: null, changed: 0, ...p });
   it("is open for 30 days", () => {
     expect(dayAccess("2026-11-23", today, now, [])).toBe("open");
     expect(dayAccess("2026-11-22", today, now, [])).toBe("old");
@@ -66,6 +66,20 @@ describe("a period", () => {
     expect(lastPeriod("2026-12-21")).toEqual({ from: "2026-11-22", to: "2026-12-21" });
     expect(lastPeriod("2027-01-20")).toEqual({ from: "2026-11-22", to: "2026-12-21" });
     expect(lastPeriod("2027-01-22")).toEqual({ from: "2026-12-22", to: "2027-01-21" });
+  });
+  it("lists every office month since the first report, newest first", () => {
+    expect(officePeriods("2026-11-10", "2026-12-30")).toEqual([
+      { from: "2026-12-22", to: "2026-12-30", running: true },
+      { from: "2026-11-22", to: "2026-12-21", running: false },
+      { from: "2026-10-22", to: "2026-11-21", running: false },
+    ]);
+    expect(officePeriods("2026-12-21", "2026-12-21")).toEqual([{ from: "2026-11-22", to: "2026-12-21", running: false }]);
+    expect(officePeriods("2026-12-23", "2026-12-30")).toHaveLength(1);
+  });
+  it("keeps the details of the day it was exported", () => {
+    const d = (designation: string | null, employee_id: string | null = null) => ({ designation, employee_id, section: null, reporting_to: null });
+    expect(mergeDetails(d("IT Associate"), d("IT Manager", "7"))).toEqual(d("IT Associate", "7"));
+    expect(mergeDetails(null, d("IT Manager"))).toEqual(d("IT Manager"));
   });
   it("must make sense and be over before it is exported", () => {
     expect(periodProblem("2026-12-21", "2026-11-22")).toMatch(/before/);

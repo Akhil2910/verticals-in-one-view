@@ -6,6 +6,8 @@ import { createUser, deleteUser, listUsers, updateUser } from "@/lib/admin.funct
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DetailsDialog } from "@/components/staff-details";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { verticalsQuery, type Role, type Vertical } from "@/lib/data";
 
 export const Route = createFileRoute("/app/admin/users")({
@@ -88,6 +90,7 @@ function UserRow({ u, verticals, onChange }: { u: U; verticals: Vertical[]; onCh
   const [role, setRole] = useState<Role>(u.role);
   const [vid, setVid] = useState(u.vertical_id ?? "");
   const [pw, setPw] = useState("");
+  const [details, setDetails] = useState(false);
   async function save() {
     try {
       await updateUser({ data: { user_id: u.user_id, full_name: name, role, vertical_id: vid || null, password: pw || undefined } });
@@ -114,7 +117,7 @@ function UserRow({ u, verticals, onChange }: { u: U; verticals: Vertical[]; onCh
       <td className="px-3 py-2">{u.role === "research_associate" ? "Research Associate" : <select className={sel} value={role} onChange={(e) => setRole(e.target.value as Role)}>{ROLES.map((r) => <option key={r.v} value={r.v}>{r.l}</option>)}</select>}</td>
       <td className="px-3 py-2"><select className={sel} disabled={role !== "vertical_head"} value={vid} onChange={(e) => setVid(e.target.value)}><option value="">—</option>{verticals.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select></td>
       <td className="px-3 py-2"><Input placeholder="Leave blank" minLength={8} value={pw} onChange={(e) => setPw(e.target.value)} /></td>
-      <td className="px-3 py-2 whitespace-nowrap"><Button size="sm" onClick={save}>Save</Button> <Button size="sm" variant="ghost" onClick={remove}>Delete</Button></td>
+      <td className="px-3 py-2 whitespace-nowrap"><Button size="sm" onClick={save}>Save</Button> <Button size="sm" variant="outline" onClick={() => setDetails(true)}>Details</Button> <Button size="sm" variant="ghost" onClick={remove}>Delete</Button><Dialog open={details} onOpenChange={setDetails}><DialogContent className="max-w-xl whitespace-normal"><DetailsDialog userId={u.user_id} onDone={() => setDetails(false)} /></DialogContent></Dialog></td>
     </tr>
   );
 }
