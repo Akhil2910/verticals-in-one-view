@@ -1,15 +1,16 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { Download, Eye, Loader2, MonitorPlay, Trash2, UploadCloud } from "lucide-react";
 import { FileDrop, nameFor } from "@/components/file-drop";
 import { docIcon, fileSize, FileViewer } from "@/components/file-viewer";
+import { PhotoBatch } from "@/components/photo-batch";
 import { PageHeader } from "@/components/projects";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { fmtDate } from "@/lib/data";
-import { DOCUMENT_TYPES, MAX_FILE_MB, PHOTO_TYPES } from "@/lib/files.functions";
+import { DOCUMENT_TYPES, MAX_FILE_MB } from "@/lib/files.functions";
 import { previewKind } from "@/lib/preview";
 import { deleteRecord, listRecords, MAX_LIVE_PHOTO_MB, uploadRecord } from "@/lib/records.functions";
 import { isPublicRecord, type LibraryRecord, type RecordCategory } from "@/lib/types";
@@ -137,26 +138,32 @@ const PLACEHOLDER: Partial<Record<RecordCategory, string>> = {
 function Upload({ onDone }: { onDone: () => void }) {
   const [category, setCategory] = useState<RecordCategory>("audit");
   const [title, setTitle] = useState("");
+  const [date, setDate] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
-  const form = useRef<HTMLFormElement>(null);
   const photo = isPublicRecord(category);
   const logo = category === "partner_logo" || category === "client_logo";
-
   const dateLabel = category === "mou_photo" ? "Date signed" : category === "event_photo" ? "Date of the event" : "Date of the document";
+
+  const send = (f: File, name: string) => {
+    const fd = new FormData();
+    fd.append("category", category);
+    fd.append("title", name);
+    if (!logo) fd.append("record_date", date);
+    fd.append("file", f);
+    return uploadRecord({ data: fd });
+  };
 
   async function upload(e: React.FormEvent) {
     e.preventDefault();
     if (!file) { toast.error("Choose a file first."); return; }
-    const fd = new FormData(form.current!);
-    fd.append("file", file);
     setBusy(true);
     try {
-      await uploadRecord({ data: fd });
+      await send(file, title.trim());
       toast.success(`Uploaded “${title.trim()}”`);
       setTitle("");
+      setDate("");
       setFile(null);
-      form.current?.reset();
       onDone();
     } catch (err) {
       toast.error((err as Error).message);
@@ -166,32 +173,40 @@ function Upload({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <form ref={form} onSubmit={upload} className="space-y-4 rounded-xl border bg-card p-5 shadow-sm">
+    <div className="space-y-4 rounded-xl border bg-card p-5 shadow-sm">
       <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="What are you uploading?">
         {CATEGORIES.map((c) => (
           <label key={c.key} className={`cursor-pointer rounded-md border px-3 py-1.5 text-sm font-medium transition has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring ${category === c.key ? "border-primary bg-primary text-primary-foreground" : "bg-card text-muted-foreground hover:text-foreground"}`}>
-            <input type="radio" name="category" value={c.key} checked={category === c.key} onChange={() => { setCategory(c.key); if (isPublicRecord(c.key) !== photo) setFile(null); }} className="sr-only" />{c.one}
+            <input type="radio" name="category" value={c.key} checked={category === c.key} disabled={busy} onChange={() => { setCategory(c.key); if (isPublicRecord(c.key) !== photo) setFile(null); }} className="sr-only" />{isPublicRecord(c.key) ? c.label : c.one}
           </label>
         ))}
       </div>
-      <FileDrop
-        file={file}
-        onChange={(f) => { if (f) setTitle(nameFor(title, file, f)); setFile(f); }}
-        what={logo ? "logo" : photo ? "photo" : "document"}
-        allowed={photo ? PHOTO_TYPES : DOCUMENT_TYPES}
-        formats={photo ? "JPG, PNG, WebP or GIF" : "PDF, Word, Excel, PowerPoint, CSV, text, ZIP or an image"}
-        maxMb={photo ? MAX_LIVE_PHOTO_MB : MAX_FILE_MB}
-      />
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem_auto]">
-        <Input name="title" required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={PLACEHOLDER[category] ?? "Name, e.g. Internal audit 2025-26"} aria-label={logo ? "Name of the organisation" : "Name of the file"} />
-        <Input name="record_date" type="date" disabled={logo} aria-label={dateLabel} title={dateLabel} />
-        <Button disabled={busy || !file}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />}{busy ? "Uploading…" : "Upload"}</Button>
-      </div>
+      {photo ? (
+        <PhotoBatch key={logo ? "logo" : "photo"} what={logo ? "logo" : "photo"} maxMb={MAX_LIVE_PHOTO_MB} namePlaceholder={PLACEHOLDER[category]!} oneCaption={!logo} upload={send} onDone={(all) => { if (all) setDate(""); onDone(); }} onBusy={setBusy}>
+          {!logo && <label className="mr-auto flex items-center gap-2 text-sm">{dateLabel}<Input type="date" value={date} disabled={busy} onChange={(e) => setDate(e.target.value)} className="w-40" /></label>}
+        </PhotoBatch>
+      ) : (
+        <form onSubmit={upload} className="space-y-4">
+          <FileDrop
+            file={file}
+            onChange={(f) => { if (f) setTitle(nameFor(title, file, f)); setFile(f); }}
+            what="document"
+            allowed={DOCUMENT_TYPES}
+            formats="PDF, Word, Excel, PowerPoint, CSV, text, ZIP or an image"
+            maxMb={MAX_FILE_MB}
+          />
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem_auto]">
+            <Input required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Name, e.g. Internal audit 2025-26" aria-label="Name of the file" />
+            <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label={dateLabel} title={dateLabel} />
+            <Button disabled={busy || !file}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />}{busy ? "Uploading…" : "Upload"}</Button>
+          </div>
+        </form>
+      )}
       <p className="text-xs text-muted-foreground">
         {photo
-          ? `${logo ? "The logo and the organisation's name" : "The photo, its name and date"} will be visible to everyone on the live presentation.`
+          ? `${logo ? "The logos and the organisations' names" : "The photos, their names and date"} will be visible to everyone on the live presentation.`
           : "Visible to admins and officials only."}
       </p>
-    </form>
+    </div>
   );
 }

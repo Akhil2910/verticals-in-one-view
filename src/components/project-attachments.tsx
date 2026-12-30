@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FileDrop, nameFor } from "@/components/file-drop";
 import { docIcon, fileSize, FileViewer } from "@/components/file-viewer";
-import { deleteProjectFile, DOCUMENT_TYPES, listProjectFiles, MAX_FILE_MB, PHOTO_TYPES, renameProjectFile, uploadProjectFile } from "@/lib/files.functions";
+import { PhotoBatch } from "@/components/photo-batch";
+import { deleteProjectFile, DOCUMENT_TYPES, listProjectFiles, MAX_FILE_MB, renameProjectFile, uploadProjectFile } from "@/lib/files.functions";
 import { fmtDate, missingFiles } from "@/lib/data";
 import { previewKind } from "@/lib/preview";
 import type { ProjectFile } from "@/lib/types";
@@ -167,22 +168,21 @@ function UploadBox({ projectId, onDone }: { projectId: string; onDone: () => voi
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const pick = (f: File | null) => {
-    if (f) setTitle(nameFor(title, file, f));
-    setFile(f);
+  const send = (f: File, name: string) => {
+    const fd = new FormData();
+    fd.append("projectId", projectId);
+    fd.append("kind", kind);
+    fd.append("title", name);
+    fd.append("file", f);
+    return uploadProjectFile({ data: fd });
   };
 
   async function upload(e: React.FormEvent) {
     e.preventDefault();
     if (!file) { toast.error("Choose a file first."); return; }
-    const fd = new FormData();
-    fd.append("projectId", projectId);
-    fd.append("kind", kind);
-    fd.append("title", title.trim());
-    fd.append("file", file);
     setBusy(true);
     try {
-      await uploadProjectFile({ data: fd });
+      await send(file, title.trim());
       toast.success(`Uploaded “${title.trim()}”`);
       setTitle("");
       setFile(null);
@@ -195,42 +195,49 @@ function UploadBox({ projectId, onDone }: { projectId: string; onDone: () => voi
   }
 
   return (
-    <form onSubmit={upload} className="space-y-3 border-b bg-muted/10 p-5">
-        <div className="inline-flex rounded-lg border bg-card p-0.5 text-sm shadow-sm" role="radiogroup" aria-label="What are you uploading?">
-          {(["document", "photo"] as const).map((k) => (
-            <button
-              key={k}
-              type="button"
-              role="radio"
-              aria-checked={kind === k}
-              onClick={() => { setKind(k); setFile(null); }}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition ${kind === k ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
-            >
-              {k === "document" ? <FileText className="h-4 w-4" /> : <Camera className="h-4 w-4" />}
-              {k === "document" ? "Document" : "Photo"}
-            </button>
-          ))}
-        </div>
-      <FileDrop
-        file={file}
-        onChange={pick}
-        what={kind}
-        allowed={kind === "photo" ? PHOTO_TYPES : DOCUMENT_TYPES}
-        formats={kind === "photo" ? "JPG, PNG, WebP or GIF" : "PDF, Word, Excel, PowerPoint, CSV, text, ZIP or an image"}
-        maxMb={MAX_FILE_MB}
-      />
-      <div className="flex flex-wrap items-center gap-2">
-        <Input
-          required
-          maxLength={200}
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder={kind === "document" ? "Name, e.g. Work order, Completion certificate" : "Caption, e.g. Inauguration by CDMA, Batch-II group photo"}
-          className="min-w-56 flex-1"
-          aria-label="Name of the file"
-        />
-        <Button disabled={busy || !file}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />}{busy ? "Uploading…" : "Upload"}</Button>
+    <div className="space-y-3 border-b bg-muted/10 p-5">
+      <div className="inline-flex rounded-lg border bg-card p-0.5 text-sm shadow-sm" role="radiogroup" aria-label="What are you uploading?">
+        {(["document", "photo"] as const).map((k) => (
+          <button
+            key={k}
+            type="button"
+            role="radio"
+            aria-checked={kind === k}
+            disabled={busy}
+            onClick={() => { setKind(k); setFile(null); }}
+            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition ${kind === k ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+          >
+            {k === "document" ? <FileText className="h-4 w-4" /> : <Camera className="h-4 w-4" />}
+            {k === "document" ? "Document" : "Photos"}
+          </button>
+        ))}
       </div>
-    </form>
+      {kind === "photo" ? (
+        <PhotoBatch what="photo" maxMb={MAX_FILE_MB} namePlaceholder="Caption, e.g. Batch-II group photo" oneCaption upload={send} onDone={onDone} onBusy={setBusy} />
+      ) : (
+        <form onSubmit={upload} className="space-y-3">
+          <FileDrop
+            file={file}
+            onChange={(f) => { if (f) setTitle(nameFor(title, file, f)); setFile(f); }}
+            what="document"
+            allowed={DOCUMENT_TYPES}
+            formats="PDF, Word, Excel, PowerPoint, CSV, text, ZIP or an image"
+            maxMb={MAX_FILE_MB}
+          />
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              required
+              maxLength={200}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Name, e.g. Work order, Completion certificate"
+              className="min-w-56 flex-1"
+              aria-label="Name of the file"
+            />
+            <Button disabled={busy || !file}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />}{busy ? "Uploading…" : "Upload"}</Button>
+          </div>
+        </form>
+      )}
+    </div>
   );
 }
