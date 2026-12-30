@@ -47,11 +47,11 @@ export type Project = {
   updated_at: string;
 };
 
-/** A document or photo attached to a project (file bytes are fetched from /api/files/:id). */
+/** A document, photo or video attached to a project (file bytes are fetched from /api/files/:id). */
 export type ProjectFile = {
   id: string;
   project_id: string;
-  kind: "document" | "photo";
+  kind: "document" | "photo" | "video";
   title: string;
   file_name: string;
   mime_type: string;

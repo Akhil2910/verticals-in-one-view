@@ -2,29 +2,28 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Download, Eye, Loader2, MonitorPlay, Trash2, UploadCloud } from "lucide-react";
-import { FileDrop, nameFor } from "@/components/file-drop";
+import { Download, Eye, MonitorPlay, Trash2 } from "lucide-react";
+import { FileBatch } from "@/components/file-batch";
 import { docIcon, fileSize, FileViewer } from "@/components/file-viewer";
-import { PhotoBatch } from "@/components/photo-batch";
 import { PageHeader } from "@/components/projects";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { fmtDate } from "@/lib/data";
-import { DOCUMENT_TYPES, MAX_FILE_MB } from "@/lib/files.functions";
+import { MAX_FILE_MB } from "@/lib/files.functions";
 import { previewKind } from "@/lib/preview";
 import { deleteRecord, listRecords, MAX_LIVE_PHOTO_MB, uploadRecord } from "@/lib/records.functions";
 import { isPublicRecord, type LibraryRecord, type RecordCategory } from "@/lib/types";
 
 const recordsQuery = queryOptions({ queryKey: ["records"], queryFn: () => listRecords() });
 
-const CATEGORIES: { key: RecordCategory; label: string; one: string; hint: string }[] = [
-  { key: "audit", label: "Audits", one: "Audit", hint: "Audit reports, replies and compliance notes." },
-  { key: "report", label: "Reports", one: "Report", hint: "Annual, quarterly and other institute reports." },
-  { key: "mou_photo", label: "MoU photos", one: "MoU photo", hint: "Shown to everyone on the live presentation." },
-  { key: "event_photo", label: "Event photos", one: "Event photo", hint: "Workshops, trainings and visits. Shown to everyone on the live presentation." },
-  { key: "partner_logo", label: "Partner logos", one: "Partner logo", hint: "Added to “Our partners” on the live presentation." },
-  { key: "client_logo", label: "Client logos", one: "Client logo", hint: "Added to “Our clients” on the live presentation." },
-  { key: "other", label: "Other documents", one: "Other", hint: "MoU agreements, circulars, orders and anything else." },
+const CATEGORIES: { key: RecordCategory; label: string; hint: string }[] = [
+  { key: "audit", label: "Audits", hint: "Audit reports, replies and compliance notes." },
+  { key: "report", label: "Reports", hint: "Annual, quarterly and other institute reports." },
+  { key: "mou_photo", label: "MoU photos", hint: "Shown to everyone on the live presentation." },
+  { key: "event_photo", label: "Event photos", hint: "Workshops, trainings and visits. Shown to everyone on the live presentation." },
+  { key: "partner_logo", label: "Partner logos", hint: "Added to “Our partners” on the live presentation." },
+  { key: "client_logo", label: "Client logos", hint: "Added to “Our clients” on the live presentation." },
+  { key: "other", label: "Other documents", hint: "MoU agreements, circulars, orders and anything else." },
 ];
 
 const details = (r: LibraryRecord) => `${fmtDate(r.record_date ?? r.created_at)} · ${r.file_name} · ${fileSize(r.size_bytes)} · ${r.uploaded_by_name ?? "—"}`;
@@ -137,71 +136,35 @@ const PLACEHOLDER: Partial<Record<RecordCategory, string>> = {
 
 function Upload({ onDone }: { onDone: () => void }) {
   const [category, setCategory] = useState<RecordCategory>("audit");
-  const [title, setTitle] = useState("");
   const [date, setDate] = useState("");
-  const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const photo = isPublicRecord(category);
   const logo = category === "partner_logo" || category === "client_logo";
+  const what = logo ? "logo" : photo ? "photo" : "document";
   const dateLabel = category === "mou_photo" ? "Date signed" : category === "event_photo" ? "Date of the event" : "Date of the document";
 
-  const send = (f: File, name: string) => {
+  const send = (file: File, title: string) => {
     const fd = new FormData();
     fd.append("category", category);
-    fd.append("title", name);
+    fd.append("title", title);
     if (!logo) fd.append("record_date", date);
-    fd.append("file", f);
+    fd.append("file", file);
     return uploadRecord({ data: fd });
   };
-
-  async function upload(e: React.FormEvent) {
-    e.preventDefault();
-    if (!file) { toast.error("Choose a file first."); return; }
-    setBusy(true);
-    try {
-      await send(file, title.trim());
-      toast.success(`Uploaded “${title.trim()}”`);
-      setTitle("");
-      setDate("");
-      setFile(null);
-      onDone();
-    } catch (err) {
-      toast.error((err as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
 
   return (
     <div className="space-y-4 rounded-xl border bg-card p-5 shadow-sm">
       <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="What are you uploading?">
         {CATEGORIES.map((c) => (
           <label key={c.key} className={`cursor-pointer rounded-md border px-3 py-1.5 text-sm font-medium transition has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring ${category === c.key ? "border-primary bg-primary text-primary-foreground" : "bg-card text-muted-foreground hover:text-foreground"}`}>
-            <input type="radio" name="category" value={c.key} checked={category === c.key} disabled={busy} onChange={() => { setCategory(c.key); if (isPublicRecord(c.key) !== photo) setFile(null); }} className="sr-only" />{isPublicRecord(c.key) ? c.label : c.one}
+            <input type="radio" name="category" value={c.key} checked={category === c.key} disabled={busy} onChange={() => setCategory(c.key)} className="sr-only" />{c.label}
           </label>
         ))}
       </div>
-      {photo ? (
-        <PhotoBatch key={logo ? "logo" : "photo"} what={logo ? "logo" : "photo"} maxMb={MAX_LIVE_PHOTO_MB} namePlaceholder={PLACEHOLDER[category]!} oneCaption={!logo} upload={send} onDone={(all) => { if (all) setDate(""); onDone(); }} onBusy={setBusy}>
-          {!logo && <label className="mr-auto flex items-center gap-2 text-sm">{dateLabel}<Input type="date" value={date} disabled={busy} onChange={(e) => setDate(e.target.value)} className="w-40" /></label>}
-        </PhotoBatch>
-      ) : (
-        <form onSubmit={upload} className="space-y-4">
-          <FileDrop
-            file={file}
-            onChange={(f) => { if (f) setTitle(nameFor(title, file, f)); setFile(f); }}
-            what="document"
-            allowed={DOCUMENT_TYPES}
-            formats="PDF, Word, Excel, PowerPoint, CSV, text, ZIP or an image"
-            maxMb={MAX_FILE_MB}
-          />
-          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem_auto]">
-            <Input required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Name, e.g. Internal audit 2025-26" aria-label="Name of the file" />
-            <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label={dateLabel} title={dateLabel} />
-            <Button disabled={busy || !file}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />}{busy ? "Uploading…" : "Upload"}</Button>
-          </div>
-        </form>
-      )}
+      {/* Kept while switching between categories of the same kind, so nothing has to be chosen again. */}
+      <FileBatch key={what} what={what} maxMb={photo ? MAX_LIVE_PHOTO_MB : MAX_FILE_MB} namePlaceholder={PLACEHOLDER[category] ?? "Name, e.g. Internal audit 2025-26"} upload={send} onDone={(all) => { if (all) setDate(""); onDone(); }} onBusy={setBusy}>
+        {!logo && <label className="mr-auto flex items-center gap-2 text-sm">{dateLabel}<Input type="date" value={date} disabled={busy} onChange={(e) => setDate(e.target.value)} className="w-40" /></label>}
+      </FileBatch>
       <p className="text-xs text-muted-foreground">
         {photo
           ? `${logo ? "The logos and the organisations' names" : "The photos, their names and date"} will be visible to everyone on the live presentation.`

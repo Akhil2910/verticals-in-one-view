@@ -1,16 +1,12 @@
 // The places to choose files: drop them anywhere on the box, or use the Browse button.
-// FileDrop takes one file; PhotoDrop takes any number of pictures.
+// FileDrop takes one file; FilesDrop takes any number.
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Eye, FolderOpen, UploadCloud, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { allowedType, PHOTO_TYPES } from "@/lib/files.functions";
-import { nameFrom } from "@/lib/photo-batch";
+import { allowedType } from "@/lib/files.functions";
 import { previewKind } from "@/lib/preview";
 import { docIcon, fileSize, FileViewer } from "./file-viewer";
-
-/** The name to keep when a file is picked: what the person typed, else one suggested from the file. */
-export const nameFor = (typed: string, before: File | null, picked: File) => (!typed.trim() || (before && typed === nameFrom(before)) ? nameFrom(picked) : typed);
 
 /** Why a file cannot be used, or null if it can. */
 export function fileProblem(f: File, allowed: Record<string, string>, formats: string, maxMb: number) {
@@ -80,19 +76,18 @@ export function FileDrop({ file, onChange, allowed, formats, maxMb, what }: {
   );
 }
 
-/** Takes several pictures in one go; every usable one is passed on and the rest are named in a message. */
-export function PhotoDrop({ onAdd, maxMb, what, more, disabled }: { onAdd: (files: File[]) => void; maxMb: number; /** One of them: "photo", "logo". */ what: string; /** Some are chosen already, so the box is small. */ more: boolean; disabled: boolean }) {
+/** Takes several files in one go; every usable one is passed on and the rest are named in a message. */
+export function FilesDrop({ onAdd, allowed, formats, maxMb, what, more, disabled }: { onAdd: (files: File[]) => void; allowed: Record<string, string>; formats: string; maxMb: number; /** One of them: "photo", "document". */ what: string; /** Some are chosen already, so the box is small. */ more: boolean; disabled: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   const [drag, setDrag] = useState(false);
   const browse = () => input.current?.click();
-  const formats = "JPG, PNG, WebP or GIF";
 
   const pick = (files: File[]) => {
     if (disabled) return;
-    const problems = files.map((f) => fileProblem(f, PHOTO_TYPES, formats, maxMb)).filter((p) => p !== null);
+    const problems = files.map((f) => fileProblem(f, allowed, formats, maxMb)).filter((p) => p !== null);
     if (problems.length === 1) toast.error(problems[0]);
     else if (problems.length) toast.error(`${problems.length} files were left out`, { description: problems.slice(0, 3).join(" ") + (problems.length > 3 ? ` And ${problems.length - 3} more.` : "") });
-    const good = files.filter((f) => !fileProblem(f, PHOTO_TYPES, formats, maxMb));
+    const good = files.filter((f) => !fileProblem(f, allowed, formats, maxMb));
     if (good.length) onAdd(good);
   };
 
@@ -104,7 +99,7 @@ export function PhotoDrop({ onAdd, maxMb, what, more, disabled }: { onAdd: (file
       onClick={() => !disabled && browse()}
       className={`group flex cursor-pointer items-center justify-center gap-3 rounded-xl border-2 border-dashed px-4 text-center transition duration-200 ${more ? "flex-wrap py-3" : "flex-col py-7"} ${drag ? "border-brand bg-accent" : "border-input bg-card hover:border-brand/60 hover:bg-accent/40"}`}
     >
-      <input ref={input} type="file" multiple hidden accept={acceptOf(PHOTO_TYPES)} onClick={(e) => { e.stopPropagation(); e.currentTarget.value = ""; }} onChange={(e) => pick([...(e.target.files ?? [])])} />
+      <input ref={input} type="file" multiple hidden accept={acceptOf(allowed)} onClick={(e) => { e.stopPropagation(); e.currentTarget.value = ""; }} onChange={(e) => pick([...(e.target.files ?? [])])} />
       {!more && <span className={`flex h-12 w-12 items-center justify-center rounded-full bg-brand/10 text-brand transition duration-200 group-hover:-translate-y-0.5 ${drag ? "scale-110" : ""}`}><UploadCloud className="h-6 w-6" /></span>}
       <p className="text-sm font-medium">{drag ? `Let go to add the ${what}s` : more ? `Drag more ${what}s here` : `Drag one or more ${what}s here, or choose them from your computer`}</p>
       <Button type="button" variant={more ? "outline" : "default"} size={more ? "sm" : "default"} disabled={disabled} onClick={(e) => { e.stopPropagation(); browse(); }}><FolderOpen className="h-4 w-4" />{more ? "Add more" : `Browse ${what}s`}</Button>

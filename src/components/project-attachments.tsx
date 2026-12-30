@@ -1,13 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Camera, Check, CircleAlert, Download, Eye, FileText, Loader2, Paperclip, Pencil, Trash2, UploadCloud, X } from "lucide-react";
+import { Camera, Check, CircleAlert, Download, Eye, FileText, Paperclip, Pencil, Trash2, Video, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { FileDrop, nameFor } from "@/components/file-drop";
+import { FileBatch } from "@/components/file-batch";
 import { docIcon, fileSize, FileViewer } from "@/components/file-viewer";
-import { PhotoBatch } from "@/components/photo-batch";
-import { deleteProjectFile, DOCUMENT_TYPES, listProjectFiles, MAX_FILE_MB, renameProjectFile, uploadProjectFile } from "@/lib/files.functions";
+import { deleteProjectFile, listProjectFiles, MAX_FILE_MB, renameProjectFile, uploadProjectFile } from "@/lib/files.functions";
 import { fmtDate, missingFiles } from "@/lib/data";
 import { previewKind } from "@/lib/preview";
 import type { ProjectFile } from "@/lib/types";
@@ -15,7 +14,7 @@ import type { ProjectFile } from "@/lib/types";
 const fileUrl = (f: ProjectFile, download = false) => `/api/files/${f.id}${download ? "?download" : ""}`;
 const details = (f: ProjectFile) => `${f.file_name} · ${fileSize(f.size_bytes)} · ${f.uploaded_by_name ?? "—"} · ${fmtDate(f.created_at)}`;
 
-/** Documents and photos of one project. Uploading, renaming and deleting appear only when `canEdit`. */
+/** Documents, photos and videos of one project. Uploading, renaming and deleting appear only when `canEdit`. */
 export function ProjectAttachments({ projectId, canEdit }: { projectId: string; canEdit: boolean }) {
   const key = ["project-files", projectId];
   const files = useQuery({ queryKey: key, queryFn: () => listProjectFiles({ data: { projectId } }) });
@@ -23,6 +22,7 @@ export function ProjectAttachments({ projectId, canEdit }: { projectId: string; 
   const refresh = () => qc.invalidateQueries({ queryKey: key });
   const photos = files.data?.filter((f) => f.kind === "photo") ?? [];
   const docs = files.data?.filter((f) => f.kind === "document") ?? [];
+  const videos = files.data?.filter((f) => f.kind === "video") ?? [];
   // Images saved under Documents (scanned letters, certificates) are shown as pictures too.
   const scans = docs.filter((f) => f.mime_type.startsWith("image/"));
   const others = docs.filter((f) => !f.mime_type.startsWith("image/"));
@@ -36,7 +36,7 @@ export function ProjectAttachments({ projectId, canEdit }: { projectId: string; 
         <div className="flex-1">
           <h2 className="font-serif text-base font-semibold">Documents &amp; photos</h2>
           <p className="text-xs text-muted-foreground">
-            {files.isLoading ? "Loading…" : `${docs.length} document${docs.length === 1 ? "" : "s"} · ${photos.length} photo${photos.length === 1 ? "" : "s"}`}
+            {files.isLoading ? "Loading…" : `${docs.length} document${docs.length === 1 ? "" : "s"} · ${photos.length} photo${photos.length === 1 ? "" : "s"}${videos.length ? ` · ${videos.length} video${videos.length === 1 ? "" : "s"}` : ""}`}
           </p>
         </div>
       </header>
@@ -71,25 +71,37 @@ export function ProjectAttachments({ projectId, canEdit }: { projectId: string; 
                 {scans.map((f) => <ImageCard key={f.id} f={f} canEdit={canEdit} onChange={refresh} onView={() => setViewing(f)} />)}
               </ul>
             )}
-            {others.length > 0 && <ul className="divide-y rounded-lg border">
-              {others.map((f) => {
-                const view = previewKind(f) ? () => setViewing(f) : undefined;
-                const { Icon, cls } = docIcon(f);
-                return (
-                  <li key={f.id} className="flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-accent">
-                    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${cls}`}><Icon className="h-4.5 w-4.5" /></span>
-                    <div className="min-w-0 flex-1"><FileMeta f={f} canEdit={canEdit} onChange={refresh} onView={view} /></div>
-                  </li>
-                );
-              })}
-            </ul>}
+            {others.length > 0 && <FileRows files={others} canEdit={canEdit} onChange={refresh} onView={setViewing} />}
             </div>
           )}
         </div>
+
+        {videos.length > 0 && (
+          <div>
+            <h3 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.15em] text-brand"><Video className="h-3.5 w-3.5" />Videos</h3>
+            <FileRows files={videos} canEdit={canEdit} onChange={refresh} onView={setViewing} />
+          </div>
+        )}
       </div>
 
       <FileViewer file={viewing && { ...viewing, note: details(viewing), src: fileUrl(viewing) }} onClose={() => setViewing(null)} />
     </section>
+  );
+}
+
+function FileRows({ files, canEdit, onChange, onView }: { files: ProjectFile[]; canEdit: boolean; onChange: () => void; onView: (f: ProjectFile) => void }) {
+  return (
+    <ul className="divide-y rounded-lg border">
+      {files.map((f) => {
+        const { Icon, cls } = docIcon(f);
+        return (
+          <li key={f.id} className="flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-accent">
+            <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${cls}`}><Icon className="h-4.5 w-4.5" /></span>
+            <div className="min-w-0 flex-1"><FileMeta f={f} canEdit={canEdit} onChange={onChange} onView={previewKind(f) ? () => onView(f) : undefined} /></div>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -162,82 +174,43 @@ function FileMeta({ f, canEdit, onChange, onView, compact }: { f: ProjectFile; c
   );
 }
 
+const UPLOADS = [
+  { kind: "document", label: "Documents", Icon: FileText, name: "Name, e.g. Work order, Completion certificate" },
+  { kind: "photo", label: "Photos", Icon: Camera, name: "Caption, e.g. Batch-II group photo" },
+  { kind: "video", label: "Videos (optional)", Icon: Video, name: "Name, e.g. Inauguration, Site walk-through" },
+] as const;
+
 function UploadBox({ projectId, onDone }: { projectId: string; onDone: () => void }) {
-  const [kind, setKind] = useState<"document" | "photo">("document");
-  const [title, setTitle] = useState("");
-  const [file, setFile] = useState<File | null>(null);
+  const [kind, setKind] = useState<ProjectFile["kind"]>("document");
   const [busy, setBusy] = useState(false);
 
-  const send = (f: File, name: string) => {
+  const send = (file: File, title: string) => {
     const fd = new FormData();
     fd.append("projectId", projectId);
     fd.append("kind", kind);
-    fd.append("title", name);
-    fd.append("file", f);
+    fd.append("title", title);
+    fd.append("file", file);
     return uploadProjectFile({ data: fd });
   };
 
-  async function upload(e: React.FormEvent) {
-    e.preventDefault();
-    if (!file) { toast.error("Choose a file first."); return; }
-    setBusy(true);
-    try {
-      await send(file, title.trim());
-      toast.success(`Uploaded “${title.trim()}”`);
-      setTitle("");
-      setFile(null);
-      onDone();
-    } catch (err) {
-      toast.error((err as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
     <div className="space-y-3 border-b bg-muted/10 p-5">
-      <div className="inline-flex rounded-lg border bg-card p-0.5 text-sm shadow-sm" role="radiogroup" aria-label="What are you uploading?">
-        {(["document", "photo"] as const).map((k) => (
+      <div className="inline-flex flex-wrap rounded-lg border bg-card p-0.5 text-sm shadow-sm" role="radiogroup" aria-label="What are you uploading?">
+        {UPLOADS.map(({ kind: k, label, Icon }) => (
           <button
             key={k}
             type="button"
             role="radio"
             aria-checked={kind === k}
             disabled={busy}
-            onClick={() => { setKind(k); setFile(null); }}
+            onClick={() => setKind(k)}
             className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition ${kind === k ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
           >
-            {k === "document" ? <FileText className="h-4 w-4" /> : <Camera className="h-4 w-4" />}
-            {k === "document" ? "Document" : "Photos"}
+            <Icon className="h-4 w-4" />{label}
           </button>
         ))}
       </div>
-      {kind === "photo" ? (
-        <PhotoBatch what="photo" maxMb={MAX_FILE_MB} namePlaceholder="Caption, e.g. Batch-II group photo" oneCaption upload={send} onDone={onDone} onBusy={setBusy} />
-      ) : (
-        <form onSubmit={upload} className="space-y-3">
-          <FileDrop
-            file={file}
-            onChange={(f) => { if (f) setTitle(nameFor(title, file, f)); setFile(f); }}
-            what="document"
-            allowed={DOCUMENT_TYPES}
-            formats="PDF, Word, Excel, PowerPoint, CSV, text, ZIP or an image"
-            maxMb={MAX_FILE_MB}
-          />
-          <div className="flex flex-wrap items-center gap-2">
-            <Input
-              required
-              maxLength={200}
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Name, e.g. Work order, Completion certificate"
-              className="min-w-56 flex-1"
-              aria-label="Name of the file"
-            />
-            <Button disabled={busy || !file}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />}{busy ? "Uploading…" : "Upload"}</Button>
-          </div>
-        </form>
-      )}
+      <FileBatch key={kind} what={kind} maxMb={MAX_FILE_MB} namePlaceholder={UPLOADS.find((u) => u.kind === kind)!.name} upload={send} onDone={onDone} onBusy={setBusy} />
     </div>
   );
 }

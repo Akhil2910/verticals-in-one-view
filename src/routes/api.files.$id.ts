@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { readsProjects } from "@/lib/types";
 
-// GET /api/files/:id — the bytes of a project document or photo, for signed-in users who
+// GET /api/files/:id — the bytes of a project document, photo or video, for signed-in users who
 // may see that project. Photos open in the page; everything else downloads.
 export const Route = createFileRoute("/api/files/$id")({
   server: {

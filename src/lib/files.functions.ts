@@ -1,4 +1,4 @@
-// Project documents and photos. Same access rules as the project itself: anyone who can
+// Project documents, photos and videos. Same access rules as the project itself: anyone who can
 // read the project sees its files; admins and that vertical's head can add or remove them.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -11,6 +11,7 @@ export const MAX_FILE_BYTES = MAX_FILE_MB * 1024 * 1024;
 
 // Only formats that are safe to hand back to a browser. No SVG or HTML: those can carry scripts.
 export const PHOTO_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif" };
+export const VIDEO_TYPES: Record<string, string> = { "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" };
 export const DOCUMENT_TYPES: Record<string, string> = {
   "application/pdf": "pdf",
   "application/msword": "doc",
@@ -48,6 +49,18 @@ export function looksLikeImage(b: Uint8Array) {
   );
 }
 
+/** The same check for videos. MP4 and MOV name their first block at byte 4; WebM has its own mark. */
+export function looksLikeVideo(b: Uint8Array) {
+  const block = String.fromCharCode(...b.subarray(4, 8));
+  return ["ftyp", "moov", "mdat", "wide", "free", "skip"].includes(block) || (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3);
+}
+
+const PROJECT_FILES = {
+  document: { allowed: DOCUMENT_TYPES, refusal: "That file type isn't allowed. Use PDF, Word, Excel, PowerPoint, CSV, text, ZIP or an image." },
+  photo: { allowed: PHOTO_TYPES, refusal: "Photos must be JPG, PNG, WebP or GIF." },
+  video: { allowed: VIDEO_TYPES, refusal: "Videos must be MP4, MOV or WebM." },
+};
+
 /** Loads the project and checks the caller may read it (and, if `write`, change it). */
 async function accessProject(projectId: string, write: boolean) {
   const { db, requireUser } = await server();
@@ -81,21 +94,20 @@ export const uploadProjectFile = createServerFn({ method: "POST" })
     if (!(d instanceof FormData)) throw new Error("Expected a file upload.");
     const file = d.get("file");
     const fields = z
-      .object({ projectId: z.string().uuid(), kind: z.enum(["document", "photo"]), title: z.string().trim().min(1, "Give the file a name.").max(200) })
+      .object({ projectId: z.string().uuid(), kind: z.enum(["document", "photo", "video"]), title: z.string().trim().min(1, "Give the file a name.").max(200) })
       .parse({ projectId: d.get("projectId"), kind: d.get("kind"), title: d.get("title") });
     if (!(file instanceof File) || file.size === 0) throw new Error("Choose a file to upload.");
     return { ...fields, file };
   })
   .handler(async ({ data }) => {
     const me = await accessProject(data.projectId, true);
-    const allowed = data.kind === "photo" ? PHOTO_TYPES : DOCUMENT_TYPES;
+    const { allowed, refusal } = PROJECT_FILES[data.kind];
     const type = allowedType(data.file.type, data.file.name, allowed);
-    if (!type) {
-      throw new Error(data.kind === "photo" ? "Photos must be JPG, PNG, WebP or GIF." : "That file type isn't allowed. Use PDF, Word, Excel, PowerPoint, CSV, text, ZIP or an image.");
-    }
+    if (!type) throw new Error(refusal);
     if (data.file.size > MAX_FILE_BYTES) throw new Error(`Files can be at most ${MAX_FILE_MB} MB.`);
     const bytes = Buffer.from(await data.file.arrayBuffer());
     if (PHOTO_TYPES[type] && !looksLikeImage(bytes)) throw new Error("That file isn't a valid image.");
+    if (VIDEO_TYPES[type] && !looksLikeVideo(bytes)) throw new Error("That file isn't a valid video.");
     const { db } = await server();
     const [row] = await db()<{ id: string }[]>`
       insert into project_files (project_id, kind, title, file_name, mime_type, size_bytes, data, uploaded_by, uploaded_by_name)

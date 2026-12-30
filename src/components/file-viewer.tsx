@@ -1,6 +1,6 @@
 // Opens an uploaded file inside the app. Files are read in the browser only; nothing goes to another service.
 import { useEffect, useRef, useState } from "react";
-import { Download, ExternalLink, File as FileIcon, FileArchive, FileImage, FileSpreadsheet, FileText, Loader2, Presentation } from "lucide-react";
+import { Download, ExternalLink, File as FileIcon, FileArchive, FileImage, FileSpreadsheet, FileText, FileVideo, Loader2, Presentation } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cellText, decodeText, parseCsv, previewKind } from "@/lib/preview";
@@ -15,6 +15,7 @@ export function docIcon(f: { file_name: string; mime_type: string }) {
   if (["ppt", "pptx"].includes(e)) return { Icon: Presentation, cls: "bg-alert/10 text-[#b5481c]" };
   if (["doc", "docx", "txt"].includes(e)) return { Icon: FileText, cls: "bg-ongoing/10 text-brand" };
   if (e === "zip") return { Icon: FileArchive, cls: "bg-muted text-muted-foreground" };
+  if (previewKind(f) === "video") return { Icon: FileVideo, cls: "bg-brand/10 text-brand" };
   if (f.mime_type.startsWith("image/")) return { Icon: FileImage, cls: "bg-primary/10 text-primary" };
   return { Icon: FileIcon, cls: "bg-muted text-muted-foreground" };
 }
@@ -54,8 +55,10 @@ async function read(file: Viewable): Promise<Content> {
     if (!res.ok) throw new Error(res.status === 401 ? "Your sign-in has ended. Sign in again to view this file." : "This file could not be loaded.");
     blob = await res.blob();
   }
-  // The type is set here, never taken from the file, so only a picture or PDF reader ever opens it.
+  // The type is set here, never taken from the file, so only a picture, video or PDF reader ever opens it.
   if (kind === "image") return { url: URL.createObjectURL(blob) };
+  // Browsers refuse the MOV label but play most MOV files, which are built like MP4.
+  if (kind === "video") return { url: URL.createObjectURL(new Blob([blob], { type: /\.webm$/i.test(file.file_name) ? "video/webm" : "video/mp4" })) };
   if (kind === "pdf") return { url: URL.createObjectURL(new Blob([blob], { type: "application/pdf" })) };
   try {
     const bytes = await blob.arrayBuffer();
@@ -111,6 +114,8 @@ function View({ file }: { file: Viewable }) {
         ) : "url" in content ? (
           kind === "image" ? (
             <img src={content.url} alt={file.title} className="h-full w-full object-contain p-3" />
+          ) : kind === "video" ? (
+            <video src={content.url} controls autoPlay playsInline onError={() => setError("This browser cannot play this video. Download it to open it on your computer, or save it as MP4 (H.264) and upload it again.")} className="h-full w-full bg-black object-contain" />
           ) : navigator.pdfViewerEnabled === false ? (
             <Note>This browser cannot show a PDF inside the page.<br /><a href={content.url} target="_blank" rel="noreferrer" className="mt-3 inline-block font-medium text-brand hover:underline">Open the PDF</a></Note>
           ) : (

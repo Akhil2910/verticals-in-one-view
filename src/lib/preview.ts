@@ -1,11 +1,12 @@
 // Which uploaded files can be shown inside the app, and turning their contents into rows or text.
 
-export type PreviewKind = "image" | "pdf" | "word" | "excel" | "csv" | "text";
+export type PreviewKind = "image" | "video" | "pdf" | "word" | "excel" | "csv" | "text";
 
 /** How a file can be shown, or null where it can only be downloaded (old Office formats, PowerPoint, ZIP). */
 export function previewKind(f: { file_name: string; mime_type: string }): PreviewKind | null {
   if (f.mime_type.startsWith("image/")) return "image";
-  const byExt: Record<string, PreviewKind> = { pdf: "pdf", docx: "word", xlsx: "excel", csv: "csv", txt: "text" };
+  if (f.mime_type.startsWith("video/")) return "video";
+  const byExt: Record<string, PreviewKind> = { mp4: "video", mov: "video", webm: "video", pdf: "pdf", docx: "word", xlsx: "excel", csv: "csv", txt: "text" };
   return byExt[f.file_name.split(".").pop()?.toLowerCase() ?? ""] ?? (f.mime_type === "application/pdf" ? "pdf" : null);
 }
 
