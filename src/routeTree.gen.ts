@@ -31,6 +31,7 @@ import { Route as ApiRecordsIdRouteImport } from './routes/api.records.$id'
 import { Route as AppAdminCalendarRouteImport } from './routes/app.admin.calendar'
 import { Route as AppAdminClosingRouteImport } from './routes/app.admin.closing'
 import { Route as AppAdminResearchRouteImport } from './routes/app.admin.research'
+import { Route as AppAdminTeamLoginsRouteImport } from './routes/app.admin.team-logins'
 import { Route as AppAdminUsersRouteImport } from './routes/app.admin.users'
 import { Route as AppAdminVerticalsRouteImport } from './routes/app.admin.verticals'
 import { Route as AppProjectsIndexRouteImport } from './routes/app.projects.index'
@@ -157,6 +158,11 @@ const AppAdminResearchRoute = AppAdminResearchRouteImport.update({
   path: '/admin/research',
   getParentRoute: () => AppRoute,
 } as any)
+const AppAdminTeamLoginsRoute = AppAdminTeamLoginsRouteImport.update({
+  id: '/admin/team-logins',
+  path: '/admin/team-logins',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppAdminUsersRoute = AppAdminUsersRouteImport.update({
   id: '/admin/users',
   path: '/admin/users',
@@ -256,6 +262,7 @@ export interface FileRoutesByFullPath {
   '/app/admin/calendar': typeof AppAdminCalendarRoute
   '/app/admin/closing': typeof AppAdminClosingRoute
   '/app/admin/research': typeof AppAdminResearchRoute
+  '/app/admin/team-logins': typeof AppAdminTeamLoginsRoute
   '/app/admin/users': typeof AppAdminUsersRoute
   '/app/admin/verticals': typeof AppAdminVerticalsRoute
   '/app/projects/new': typeof AppProjectsNewRoute
@@ -295,6 +302,7 @@ export interface FileRoutesByTo {
   '/app/admin/calendar': typeof AppAdminCalendarRoute
   '/app/admin/closing': typeof AppAdminClosingRoute
   '/app/admin/research': typeof AppAdminResearchRoute
+  '/app/admin/team-logins': typeof AppAdminTeamLoginsRoute
   '/app/admin/users': typeof AppAdminUsersRoute
   '/app/admin/verticals': typeof AppAdminVerticalsRoute
   '/app/projects/new': typeof AppProjectsNewRoute
@@ -335,6 +343,7 @@ export interface FileRoutesById {
   '/app/admin/calendar': typeof AppAdminCalendarRoute
   '/app/admin/closing': typeof AppAdminClosingRoute
   '/app/admin/research': typeof AppAdminResearchRoute
+  '/app/admin/team-logins': typeof AppAdminTeamLoginsRoute
   '/app/admin/users': typeof AppAdminUsersRoute
   '/app/admin/verticals': typeof AppAdminVerticalsRoute
   '/app/projects/new': typeof AppProjectsNewRoute
@@ -376,6 +385,7 @@ export interface FileRouteTypes {
     | '/app/admin/calendar'
     | '/app/admin/closing'
     | '/app/admin/research'
+    | '/app/admin/team-logins'
     | '/app/admin/users'
     | '/app/admin/verticals'
     | '/app/projects/new'
@@ -415,6 +425,7 @@ export interface FileRouteTypes {
     | '/app/admin/calendar'
     | '/app/admin/closing'
     | '/app/admin/research'
+    | '/app/admin/team-logins'
     | '/app/admin/users'
     | '/app/admin/verticals'
     | '/app/projects/new'
@@ -454,6 +465,7 @@ export interface FileRouteTypes {
     | '/app/admin/calendar'
     | '/app/admin/closing'
     | '/app/admin/research'
+    | '/app/admin/team-logins'
     | '/app/admin/users'
     | '/app/admin/verticals'
     | '/app/projects/new'
@@ -637,6 +649,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAdminResearchRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/admin/team-logins': {
+      id: '/app/admin/team-logins'
+      path: '/admin/team-logins'
+      fullPath: '/app/admin/team-logins'
+      preLoaderRoute: typeof AppAdminTeamLoginsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/admin/users': {
       id: '/app/admin/users'
       path: '/admin/users'
@@ -761,6 +780,7 @@ interface AppRouteChildren {
   AppAdminCalendarRoute: typeof AppAdminCalendarRoute
   AppAdminClosingRoute: typeof AppAdminClosingRoute
   AppAdminResearchRoute: typeof AppAdminResearchRoute
+  AppAdminTeamLoginsRoute: typeof AppAdminTeamLoginsRoute
   AppAdminUsersRoute: typeof AppAdminUsersRoute
   AppAdminVerticalsRoute: typeof AppAdminVerticalsRoute
   AppProjectsNewRoute: typeof AppProjectsNewRoute
@@ -794,6 +814,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAdminCalendarRoute: AppAdminCalendarRoute,
   AppAdminClosingRoute: AppAdminClosingRoute,
   AppAdminResearchRoute: AppAdminResearchRoute,
+  AppAdminTeamLoginsRoute: AppAdminTeamLoginsRoute,
   AppAdminUsersRoute: AppAdminUsersRoute,
   AppAdminVerticalsRoute: AppAdminVerticalsRoute,
   AppProjectsNewRoute: AppProjectsNewRoute,

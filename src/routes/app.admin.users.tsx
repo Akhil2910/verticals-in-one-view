@@ -1,4 +1,4 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -53,7 +53,7 @@ function Users() {
 
   return (
     <div className="space-y-8">
-      <h1 className="text-3xl font-bold">Users &amp; logins</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-3xl font-bold">Users &amp; logins</h1><Button asChild variant="outline"><Link to="/app/admin/team-logins">Logins from project teams</Link></Button></div>
       <form onSubmit={add} className="grid gap-4 rounded-md border bg-card p-5 sm:grid-cols-5">
         <div className="space-y-1.5"><Label className="text-xs">Full name</Label><Input required value={f.full_name} onChange={(e) => setF({ ...f, full_name: e.target.value })} /></div>
         <div className="space-y-1.5"><Label className="text-xs">Email</Label><Input type="email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></div>

@@ -43,12 +43,6 @@ const email = z.string().trim().toLowerCase().max(255).regex(LOGIN_NAME, "Enter 
 type Tx = import("@/server/ra.server").Tx;
 type User = import("@/server/auth.server").SessionUser;
 
-/** A random temporary password without look-alike letters. It has to be changed at first sign-in. */
-function temporaryPassword() {
-  const letters = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  return Array.from(crypto.getRandomValues(new Uint32Array(10)), (n) => letters[n % letters.length]).join("");
-}
-
 async function savePersonRow(tx: Tx, me: User, personId: string | null, row: z.infer<typeof person>, login: string | null) {
   const { logChanges } = await server();
   if (row.reporting_officer_id) {
@@ -92,6 +86,7 @@ async function makeLogin(tx: Tx, who: z.infer<typeof loginInput>) {
     const [o] = await tx`select 1 from users where id = ${who.reporting_officer_id} and role::text <> 'research_associate'`;
     if (!o) throw new Error("Choose the Reporting Officer from the list.");
   }
+  const { temporaryPassword } = await server();
   const password = temporaryPassword();
   const [taken] = await tx`select 1 from users where lower(email) = ${who.email}`;
   if (taken) throw new Error(`The login ${who.email} already exists.`);

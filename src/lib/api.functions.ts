@@ -3,6 +3,7 @@
 // - admins and officials read everything; vertical heads only their own vertical
 // - admins write anything; vertical heads write only their own vertical's projects
 // - only admins change verticals
+import { queryOptions } from "@tanstack/react-query";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { expenditureProblem, missingFiles, totalExpenditure, type Me } from "./data";
@@ -225,3 +226,13 @@ function friendly(e: unknown) {
   if (code === "23503") return new Error("This vertical has projects or Research Associates. Move or delete them first.");
   return e instanceof Error ? e : new Error(String(e));
 }
+
+/** Names offered as a project's team members, for those who can edit projects. Shared logins of a vertical or office are left out unless they carry a designation. */
+export const listStaffNames = createServerFn({ method: "GET" }).handler(async () => {
+  const { db, requireUser } = await server();
+  await requireUser(["admin", "vertical_head"]);
+  return db()<{ id: string; name: string; note: string | null }[]>`
+    select id, trim(full_name) as name, nullif(concat_ws(', ', designation, section), '') as note from users
+    where trim(full_name) <> '' and (role::text in ('staff', 'hr', 'research_associate', 'reporting_officer') or designation is not null) order by lower(trim(full_name))`;
+});
+export const staffNamesQuery = queryOptions({ queryKey: ["staff-names"], queryFn: () => listStaffNames() });

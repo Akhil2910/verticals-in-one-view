@@ -32,6 +32,12 @@ export async function hashPassword(password: string) {
   return `scrypt$${salt.toString("hex")}$${hash.toString("hex")}`;
 }
 
+/** A random temporary password without look-alike letters. It has to be changed at first sign-in. */
+export function temporaryPassword() {
+  const letters = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  return Array.from(crypto.getRandomValues(new Uint32Array(10)), (n) => letters[n % letters.length]).join("");
+}
+
 /** True for hashes carried over from Supabase (`bcrypt$<$2a$… hash>`); signIn upgrades them to scrypt. */
 export const isLegacyHash = (stored: string) => stored.startsWith("bcrypt$");
 

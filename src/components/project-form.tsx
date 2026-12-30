@@ -7,6 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { expenditureProblem, totalExpenditure, fmtDate, inrExact, totalHours, yetToReceive, isCapacityBuilding, type ProjectInput, type Vertical } from "@/lib/data";
 import type { ManHours, OtherExpense, PartnerVendor } from "@/lib/types";
+import { PeoplePicker } from "./people-picker";
 import { STATUSES } from "./projects";
 
 export type { ProjectInput };
@@ -125,7 +126,7 @@ export function ProjectForm({
               <Input list="client-suggestions" maxLength={200} placeholder="e.g. O/o CDMA, TUFIDC" {...txt("client_name")} />
               <datalist id="client-suggestions">{clients.map((c) => <option key={c} value={c} />)}</datalist>
             </Field>
-            <Field label="3b. Team Members" full><Textarea rows={2} {...txt("team_members")} /></Field>
+            <Field label="3b. Team Members" full><PeoplePicker value={f.team_members} onChange={(v) => set("team_members", v)} /></Field>
           </Section>
         )}
 

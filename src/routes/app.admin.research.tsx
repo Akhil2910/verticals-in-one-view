@@ -2,10 +2,11 @@ import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Download, KeyRound, Loader2, Pencil, Plus, Trash2, Upload } from "lucide-react";
+import { Download, Loader2, Pencil, Plus, Trash2, Upload } from "lucide-react";
 import { card, Empty, Labelled, selectCls } from "@/components/ra/common";
 import { FileDrop } from "@/components/file-drop";
 import { PageHeader } from "@/components/projects";
+import { TemporaryPasswords, type Login } from "@/components/temporary-passwords";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -25,7 +26,6 @@ export const Route = createFileRoute("/app/admin/research")({
   component: Settings,
 });
 
-type Login = { name: string; email: string; password: string };
 type Officer = { id: string; name: string; email: string };
 
 function Settings() {
@@ -74,18 +74,7 @@ function Settings() {
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}><DialogContent className="max-h-[92dvh] overflow-y-auto">{editing && <PersonForm p={editing} verticals={verticals} officers={data.officers} onDone={(l) => { setEditing(null); if (l) setLogins([l]); }} />}</DialogContent></Dialog>
       <Dialog open={adding} onOpenChange={setAdding}><DialogContent>{adding && <LoginForm officers={data.officers} onDone={(l) => { setAdding(false); setLogins([l]); }} />}</DialogContent></Dialog>
       <Dialog open={importing} onOpenChange={setImporting}><DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-2xl"><Import verticals={verticals} officers={data.officers} onDone={(l) => { setImporting(false); setLogins(l); }} /></DialogContent></Dialog>
-      {/* Not closed by a stray click: the passwords are never shown again. */}
-      <Dialog open={!!logins.length} onOpenChange={(o) => !o && setLogins([])}><DialogContent onInteractOutside={(e) => e.preventDefault()} className="max-h-[92dvh] overflow-y-auto sm:max-w-xl"><Logins logins={logins} /></DialogContent></Dialog>
-    </div>
-  );
-}
-
-function Logins({ logins }: { logins: Login[] }) {
-  return (
-    <div className="space-y-4">
-      <div><DialogTitle className="flex items-center gap-2 font-serif text-xl"><KeyRound className="h-5 w-5 text-brand" />Temporary passwords</DialogTitle><DialogDescription className="mt-1">Save these now, as they are not shown again. Each person chooses their own password at first sign-in.</DialogDescription></div>
-      <table className="w-full text-sm"><tbody>{logins.map((l) => <tr key={l.email} className="border-b"><td className="py-2 pr-3">{l.name}<div className="text-xs text-muted-foreground">{l.email}</div></td><td className="py-2 font-mono">{l.password}</td></tr>)}</tbody></table>
-      <Button variant="outline" onClick={() => downloadXlsx("RA logins.xlsx", "Logins", ["Name", "Email", "Temporary password"], logins.map((l) => [l.name, l.email, l.password]))}><Download className="h-4 w-4" />Download Excel</Button>
+      <TemporaryPasswords logins={logins} file="RA logins.xlsx" onClose={() => setLogins([])} />
     </div>
   );
 }
