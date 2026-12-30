@@ -1,17 +1,17 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { CopyPlus, Loader2, Plus, Trash2 } from "lucide-react";
+import { CopyPlus, FileDown, Loader2, Plus, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/projects";
 import { card, selectCls } from "@/components/ra/common";
-import { MonthCalendar, ReportLines } from "@/components/work";
+import { fmtTime, MonthCalendar, ReportLines } from "@/components/work";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { monthOf } from "@/lib/ra";
 import { fmtDay, indiaNow } from "@/lib/room";
-import { canWrite, closedFor, DAY_KINDS, dayState, draftProblem, EDIT_DAYS, hoursOf, MAX_LINES, optionalOn, OTHER_WORK, showHours, type DayDraft, type DayReport, type Holiday } from "@/lib/work";
+import { ACCESS_WORDS, closedFor, dayAccess, DAY_KINDS, dayState, draftProblem, EDIT_DAYS, hoursOf, locksOn, MAX_LINES, optionalOn, OTHER_WORK, showHours, type DayDraft, type DayExport, type DayReport, type Holiday } from "@/lib/work";
 import { myMonthQuery, saveDay } from "@/lib/work.functions";
 
 export const Route = createFileRoute("/app/day")({
@@ -39,7 +39,9 @@ function MyDay() {
   const missing = shown.data && !shown.isPlaceholderData ? daysMissing(shown.data, month) : 0;
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="Daily work" title="My daily report" description={!own.data ? "What you worked on each day." : own.data.teams.length ? `Your reports can be read by ${readers(own.data.teams)}, officials and admins.` : "You are not in a team yet, so no one else sees these reports. Ask your lead or the IT admin to add you."} />
+      <PageHeader eyebrow="Daily work" title="My daily report" description={!own.data ? "What you worked on each day." : own.data.teams.length ? `Your reports can be read by ${readers(own.data.teams)}, officials and admins.` : "You are not in a team yet, so no one else sees these reports. Ask your lead or the IT admin to add you."}>
+        <Button variant="outline" asChild><Link to="/app/work-report"><FileDown className="h-4 w-4" />Monthly report</Link></Button>
+      </PageHeader>
       {error && <p className="rounded-lg border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm">{error.message}</p>}
       <div className="grid items-start gap-5 lg:grid-cols-[21rem_minmax(0,1fr)]">
         <div className="order-last space-y-3 lg:order-none">
@@ -54,7 +56,7 @@ function MyDay() {
 
 const readers = (teams: { lead: string | null; vertical: string | null }[]) => [...new Set(teams.flatMap((t) => [t.lead ?? "your team's lead", ...(t.vertical ? [`the head of ${t.vertical}`] : [])]))].join(", ");
 
-type MonthData = { today: string; since: string | null; reports: DayReport[]; holidays: Holiday[]; projects: { id: string; name: string }[]; last: DayReport | null };
+type MonthData = { today: string; since: string | null; reports: DayReport[]; holidays: Holiday[]; exports: DayExport[]; projects: { id: string; name: string }[]; last: DayReport | null };
 
 function daysMissing(d: MonthData, month: string) {
   let n = 0;
@@ -81,11 +83,12 @@ function DayForm({ day, report, data, onDirty }: { day: string; report: DayRepor
   const touch = () => setChanged(true);
   const closed = closedFor(day, data.holidays);
   const optional = optionalOn(day, data.holidays);
-  const writable = canWrite(day, data.today);
+  const access = dayAccess(day, data.today, new Date(), data.exports);
+  const locks = locksOn(day, data.exports);
   // A project this report already names stays on offer after its team changes.
   const projects = [...data.projects, ...(report?.entries ?? []).filter((e) => e.project_id && !data.projects.some((p) => p.id === e.project_id)).map((e) => ({ id: e.project_id!, name: e.project_name ?? "" }))].filter((p, i, all) => all.findIndex((x) => x.id === p.id) === i);
   const draft: DayDraft = { day, kind, problem: problem.trim() || null, entries: lines.map((l) => ({ ...l, work: l.work.trim(), hours: Number(l.hours) })) };
-  const wrong = draftProblem(draft, data.today);
+  const wrong = draftProblem(draft);
   const put = (i: number, patch: Partial<Line>) => { touch(); setLines((all) => all.map((l, j) => (j === i ? { ...l, ...patch } : l))); };
 
   async function save(e: React.FormEvent) {
@@ -109,13 +112,13 @@ function DayForm({ day, report, data, onDirty }: { day: string; report: DayRepor
     </header>
   );
 
-  if (!writable)
+  if (access !== "open")
     return (
       <section className={card}>
         {heading}
         <div className="space-y-3 p-5 text-sm">
           {report ? <><p className="font-medium">{report.kind}{report.entries.length > 0 && `, ${showHours(hoursOf(report.entries))}`}</p><ReportLines r={report} /></> : <p className="text-muted-foreground">No report for this day.</p>}
-          <p className="text-xs text-muted-foreground">Reports can be written or changed for {EDIT_DAYS} days only.</p>
+          <p className="text-xs text-muted-foreground">{ACCESS_WORDS[access]}</p>
         </div>
       </section>
     );
@@ -124,6 +127,7 @@ function DayForm({ day, report, data, onDirty }: { day: string; report: DayRepor
     <form onSubmit={save} noValidate className={card}>
       {heading}
       <div className="space-y-5 p-5">
+        {locks && <p className="rounded-lg bg-brand/10 px-3 py-2 text-sm">You have exported this day. It can be corrected until {fmtTime(locks)}. After a change, export the report again.</p>}
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Where you worked">
           {DAY_KINDS.map((k) => (
             <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => { touch(); setKind(k); }} className={`rounded-full border px-3.5 py-1.5 text-sm font-medium transition ${kind === k ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-accent"}`}>{k}</button>

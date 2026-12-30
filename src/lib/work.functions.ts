@@ -6,7 +6,7 @@ import { z } from "zod";
 import { addDays, indiaNow } from "./room";
 import { monthPeriod } from "./ra";
 import { PROJECT_ROLES } from "./types";
-import { DAY_KINDS, draftProblem, editsTeam, makesTeams, MAX_LINES, seesTeam } from "./work";
+import { ACCESS_WORDS, DAY_KINDS, dayAccess, draftProblem, exportProblem, LOCK_DAYS, periodProblem, editsTeam, makesTeams, MAX_LINES, seesTeam } from "./work";
 
 const server = async () => ({ ...(await import("@/server/db.server")), ...(await import("@/server/auth.server")), ...(await import("@/server/work.server")) });
 
@@ -19,21 +19,22 @@ const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 export const getMyMonth = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => z.object({ month }).parse(d))
   .handler(async ({ data }) => {
-    const { db, requireUser, allTeams, reportsOf, holidaysIn } = await server();
+    const { db, requireUser, allTeams, reportsOf, holidaysIn, exportsOf } = await server();
     const me = await requireUser();
     const p = monthPeriod(data.month);
     const mine = (await allTeams()).filter((t) => t.members.some((m) => m.id === me.id));
     const today = indiaNow().date;
-    const [reports, holidays, last] = await Promise.all([
+    const [reports, holidays, exports, last] = await Promise.all([
       reportsOf([me.id], p.from, p.to),
       holidaysIn(p.from, p.to),
+      exportsOf(me.id),
       // The newest earlier working report, for "copy from last time".
       db()<{ day: string }[]>`select day from day_reports where user_id = ${me.id} and kind <> 'Leave' and day < ${today} order by day desc limit 1`,
     ]);
     const lastReport = last[0] ? (await reportsOf([me.id], last[0].day, last[0].day))[0] : undefined;
     const projects = [...new Map(mine.flatMap((t) => t.projects).map((x) => [x.id, x])).values()].sort((a, b) => a.name.localeCompare(b.name));
     const since = mine.flatMap((t) => t.members.filter((m) => m.id === me.id).map((m) => m.since)).sort()[0] ?? null;
-    return { today, reports, holidays, projects, since, last: lastReport ?? null, teams: mine.map((t) => ({ name: t.name, lead: t.lead, vertical: t.vertical })) };
+    return { today, reports, holidays, exports, projects, since, last: lastReport ?? null, teams: mine.map((t) => ({ name: t.name, lead: t.lead, vertical: t.vertical })) };
   });
 export const myMonthQuery = (m: string) => queryOptions({ queryKey: ["work", "mine", m], queryFn: () => getMyMonth({ data: { month: m } }) });
 
@@ -49,9 +50,10 @@ export const saveDay = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data }) => {
-    const { db, requireUser, allTeams } = await server();
+    const { db, requireUser, allTeams, exportsOf } = await server();
     const me = await requireUser();
-    const wrong = draftProblem(data, indiaNow().date);
+    const access = dayAccess(data.day, indiaNow().date, new Date(), await exportsOf(me.id));
+    const wrong = access !== "open" ? ACCESS_WORDS[access] : draftProblem(data);
     if (wrong) throw new Error(wrong);
     const entries = data.kind === "Leave" ? [] : data.entries;
     const names = new Map((await allTeams()).filter((t) => t.members.some((m) => m.id === me.id)).flatMap((t) => t.projects).map((p) => [p.id, p.name]));
@@ -68,6 +70,72 @@ export const saveDay = createServerFn({ method: "POST" })
         await tx`insert into day_entries ${tx(entries.map((e, i) => ({ report_id: r!.id, position: i, project_id: e.project_id, project_name: e.project_id ? names.get(e.project_id)! : null, work: e.work, hours: e.hours, done: e.done })))}`;
     });
     return { ok: true };
+  });
+
+// ---------- Reports for a period ----------
+
+const period = { from: date, to: date };
+const checkPeriod = (p: { from: string; to: string }, max?: number) => {
+  const wrong = periodProblem(p.from, p.to, max);
+  if (wrong) throw new Error(wrong);
+};
+
+/** One person's reports for a period: the caller's own, or of someone whose reports the caller may read. */
+export const getPeriod = createServerFn({ method: "GET" })
+  .inputValidator((d: unknown) => z.object({ user_id: id.nullable(), ...period }).parse(d))
+  .handler(async ({ data }) => {
+    const { requireUser, allTeams, readable, reportsOf, holidaysIn, exportsOf } = await server();
+    const me = await requireUser();
+    checkPeriod(data);
+    const own = !data.user_id || data.user_id === me.id;
+    const user_id = data.user_id ?? me.id;
+    const teams = (await allTeams()).filter((t) => t.members.some((m) => m.id === user_id));
+    const person = own ? null : (await readable(me)).people.find((p) => p.id === user_id);
+    if (!own && !person) throw new Error("Person not found.");
+    const since = person?.since ?? teams.flatMap((t) => t.members.filter((m) => m.id === user_id).map((m) => m.since)).sort()[0] ?? null;
+    const from = person && person.since > data.from ? person.since : data.from;
+    const [reports, holidays, exports] = await Promise.all([reportsOf([user_id], from, data.to), holidaysIn(data.from, data.to), exportsOf(user_id)]);
+    return { today: indiaNow().date, own, name: person?.name ?? me.full_name ?? me.email, since, reports, holidays, exports, teams: teams.map((t) => ({ name: t.name, lead: t.lead, vertical: t.vertical })) };
+  });
+export const periodQuery = (user_id: string | null, from: string, to: string) => queryOptions({ queryKey: ["work", "period", user_id, from, to], queryFn: () => getPeriod({ data: { user_id, from, to } }) });
+
+/** Records that the caller exported their report. The days lock `LOCK_DAYS` later. */
+export const exportPeriod = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object(period).parse(d))
+  .handler(async ({ data }) => {
+    const { db, requireUser } = await server();
+    const me = await requireUser();
+    const wrong = exportProblem(data.from, data.to, indiaNow().date);
+    if (wrong) throw new Error(wrong);
+    await db()`insert into day_exports (user_id, user_name, from_day, to_day, locks_at) values (${me.id}, ${me.full_name ?? me.email}, ${data.from}, ${data.to}, now() + make_interval(days => ${LOCK_DAYS}))`;
+    return { ok: true };
+  });
+
+/** An admin gives the person `LOCK_DAYS` more to correct an exported period, in every export that shares its days. */
+export const reopenExport = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ id }).parse(d))
+  .handler(async ({ data }) => {
+    const { db, requireUser } = await server();
+    const me = await requireUser(["admin"]);
+    const [e] = await db()<{ user_id: string | null; from_day: string; to_day: string }[]>`select user_id, from_day, to_day from day_exports where id = ${data.id}`;
+    if (!e) throw new Error("Export not found.");
+    const done = await db()`
+      update day_exports set locks_at = now() + make_interval(days => ${LOCK_DAYS}), reopened_at = now(), reopened_by = ${me.full_name ?? me.email}
+      where user_id = ${e.user_id} and from_day <= ${e.to_day} and to_day >= ${e.from_day} and locks_at <= now()`;
+    if (!done.count) throw new Error("This period is not locked.");
+    return { ok: true };
+  });
+
+/** Every report of the caller's teams for a period, for the Excel files. */
+export const getTeamPeriod = createServerFn({ method: "GET" })
+  .inputValidator((d: unknown) => z.object(period).parse(d))
+  .handler(async ({ data }) => {
+    const { requireUser, readable, reportsOf, holidaysIn } = await server();
+    const me = await requireUser();
+    checkPeriod(data, 92);
+    const { people } = await readable(me);
+    const [all, holidays] = await Promise.all([reportsOf(people.map((p) => p.id), data.from, data.to), holidaysIn(data.from, data.to)]);
+    return { today: indiaNow().date, people, holidays, reports: all.filter((r) => r.day >= people.find((p) => p.id === r.user_id)!.since) };
   });
 
 // ---------- Team reports ----------

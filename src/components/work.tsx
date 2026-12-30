@@ -6,9 +6,9 @@ import { card } from "@/components/ra/common";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { fmtDate } from "@/lib/data";
-import { addMonths, monthPeriod } from "@/lib/ra";
+import { addMonths, monthOf, monthPeriod } from "@/lib/ra";
 import { addDays, fmtDay } from "@/lib/room";
-import { closedFor, dayState, hoursOf, optionalOn, OTHER_WORK, showHours, type DayReport, type DayState, type Holiday } from "@/lib/work";
+import { closedFor, dayState, hoursOf, lastPeriod, optionalOn, OTHER_WORK, showHours, type DayReport, type DayState, type Holiday } from "@/lib/work";
 import { getProjectHours } from "@/lib/work.functions";
 
 const CELL: Record<DayState, string> = {
@@ -62,6 +62,29 @@ export function MonthCalendar({ month, onMonth, today, since, reports, holidays,
         {LEGEND.map(([s, l]) => <li key={s} className="flex items-center gap-1.5"><span className={`h-3 w-3 rounded-sm ring-1 ring-inset ${CELL[s]}`} />{l}</li>)}
         <li className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-brand" />Optional holiday</li>
       </ul>
+    </div>
+  );
+}
+
+export const fmtTime = (t: string) => new Date(t).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+
+/** Any two dates, with the office's 22nd to 21st period one click away. */
+export function PeriodPicker({ from, to, today, onChange }: { from: string; to: string; today: string; onChange: (p: { from: string; to: string }) => void }) {
+  const last = lastPeriod(today);
+  const m = monthOf(today);
+  const quick = [
+    { label: "Last 22nd to 21st", ...last },
+    { label: "Since the 22nd", from: addDays(last.to, 1), to: today },
+    { label: "This month", from: `${m}-01`, to: today },
+    { label: "Last month", from: monthPeriod(addMonths(m, -1)).from, to: monthPeriod(addMonths(m, -1)).to },
+  ].filter((q) => q.from <= q.to);
+  return (
+    <div className="flex flex-wrap items-end gap-3">
+      <label className="space-y-1 text-sm"><span className="block font-medium">From</span><Input type="date" value={from} onChange={(e) => onChange({ from: e.target.value, to })} className="w-40" /></label>
+      <label className="space-y-1 text-sm"><span className="block font-medium">To</span><Input type="date" value={to} max={today} onChange={(e) => onChange({ from, to: e.target.value })} className="w-40" /></label>
+      <div className="flex flex-wrap gap-2">
+        {quick.map((q) => <button key={q.label} type="button" aria-pressed={q.from === from && q.to === to} onClick={() => onChange({ from: q.from, to: q.to })} className={`rounded-full border px-3 py-1.5 text-sm transition ${q.from === from && q.to === to ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-accent"}`}>{q.label}</button>)}
+      </div>
     </div>
   );
 }

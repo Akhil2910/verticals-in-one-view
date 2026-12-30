@@ -1,7 +1,7 @@
 // Reading teams, daily reports and holidays. Server-only: import with `await import(...)`.
 import { db } from "./db.server";
 import type { SessionUser } from "./auth.server";
-import { seesTeam, type DayReport, type Holiday, type Team } from "@/lib/work";
+import { seesTeam, type DayExport, type DayReport, type Holiday, type Team } from "@/lib/work";
 
 export const allTeams = () => db()<Team[]>`
   select t.id, t.name, t.lead_id, coalesce(l.full_name, l.email) as lead, t.vertical_id, v.name as vertical,
@@ -29,5 +29,10 @@ export const reportsOf = (users: string[], from: string, to: string) => db()<Day
   select r.id, r.user_id, r.day, r.kind, r.problem, r.created_at, r.updated_at,
     coalesce((select jsonb_agg(to_jsonb(e) - 'report_id' - 'position' order by e.position) from day_entries e where e.report_id = r.id), '[]'::jsonb) as entries
   from day_reports r where r.user_id = any(${users}::uuid[]) and r.day between ${from} and ${to} order by r.day desc`;
+
+export const exportsOf = (user_id: string) => db()<DayExport[]>`
+  select e.id, e.from_day, e.to_day, e.exported_at, e.locks_at, e.reopened_at, e.reopened_by,
+    (select count(*)::int from day_reports r where r.user_id = e.user_id and r.day between e.from_day and e.to_day and r.updated_at > e.exported_at) as changed
+  from day_exports e where e.user_id = ${user_id} order by e.exported_at desc`;
 
 export const holidaysIn = (from: string, to: string) => db()<Holiday[]>`select id, day, name, optional from holidays where day between ${from} and ${to} order by day, optional, name`;

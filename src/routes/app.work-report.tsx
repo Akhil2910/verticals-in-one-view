@@ -1,0 +1,181 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Fragment, useState } from "react";
+import { toast } from "sonner";
+import { AlertTriangle, FileDown, Loader2, LockOpen, Printer } from "lucide-react";
+import { PageHeader } from "@/components/projects";
+import { card } from "@/components/ra/common";
+import { fmtTime, PeriodPicker } from "@/components/work";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { fmtDate } from "@/lib/data";
+import { fmtDay, indiaNow } from "@/lib/room";
+import { closedFor, daysOf, dayState, exportProblem, exportRef, isLocked, lastPeriod, LOCK_DAYS, OTHER_WORK, periodProblem, periodTotals, showHours, type DayExport } from "@/lib/work";
+import { exportPeriod, periodQuery, reopenExport } from "@/lib/work.functions";
+
+const isDate = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
+
+export const Route = createFileRoute("/app/work-report")({
+  head: () => ({ meta: [{ title: "Work done report · Program Monitoring Center" }] }),
+  // Someone else's report is opened from Team reports; without `person` it is the caller's own.
+  validateSearch: (s: Record<string, unknown>): { person?: string; from?: string; to?: string } => ({
+    ...(typeof s["person"] === "string" ? { person: s["person"] } : {}),
+    ...(isDate(s["from"]) ? { from: s["from"] } : {}),
+    ...(isDate(s["to"]) ? { to: s["to"] } : {}),
+  }),
+  component: WorkReport,
+});
+
+const th = "border-b-2 border-primary px-2 py-1.5 text-left font-semibold";
+const td = "border-b px-2 py-1.5 align-top";
+
+function WorkReport() {
+  const { me } = Route.useRouteContext();
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const qc = useQueryClient();
+  const today = indiaNow().date;
+  const base = lastPeriod(today);
+  const [p, setP] = useState({ from: search.from ?? base.from, to: search.to ?? base.to });
+  const person = search.person ?? null;
+  const bad = periodProblem(p.from, p.to);
+  const { data, error } = useQuery({ ...periodQuery(person, p.from, p.to), enabled: !bad });
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const choose = (n: { from: string; to: string }) => {
+    setP(n);
+    if (!periodProblem(n.from, n.to)) navigate({ search: (s) => ({ ...s, ...n }), replace: true });
+  };
+
+  const same = data?.exports.filter((e) => e.from_day === p.from && e.to_day === p.to) ?? [];
+  // The newest export of exactly this period stands for as long as nothing in it has changed.
+  const current = same[0] && !same[0].changed ? same[0] : undefined;
+  const t = data && periodTotals(p.from, p.to, data.today, data.since, data.reports, data.holidays);
+  const cannot = exportProblem(p.from, p.to, today);
+
+  async function doExport() {
+    setBusy(true);
+    try {
+      await exportPeriod({ data: p });
+      await qc.invalidateQueries({ queryKey: ["work"] });
+      setAsking(false);
+      // Printed once the reference is on the page and the dialog has gone.
+      setTimeout(() => window.print(), 500);
+    } catch (e) { toast.error((e as Error).message); }
+    setBusy(false);
+  }
+  async function reopen(e: DayExport) {
+    if (!confirm(`Reopen ${fmtDate(e.from_day)} to ${fmtDate(e.to_day)} for ${data?.name}? They can correct these days for ${LOCK_DAYS} days.`)) return;
+    try {
+      await reopenExport({ data: { id: e.id } });
+      await qc.invalidateQueries({ queryKey: ["work"] });
+      toast.success(`Reopened for ${LOCK_DAYS} days`);
+    } catch (err) { toast.error((err as Error).message); }
+  }
+
+  return (
+    <div className="space-y-5">
+      <div className="no-print space-y-5">
+        <PageHeader eyebrow="Daily work" title={data && !data.own ? `Work done report: ${data.name}` : "Monthly report"} description={data && !data.own ? "Everything this person reported in the period you choose." : "Choose a period, check it, then export it as a PDF."}>
+          {data && (data.own
+            ? current
+              ? <Button onClick={() => window.print()}><Printer className="h-4 w-4" />Print or save PDF again</Button>
+              : <Button disabled={!!cannot || busy} onClick={() => setAsking(true)}><FileDown className="h-4 w-4" />{same.length ? "Export again" : "Export PDF"}</Button>
+            : <Button onClick={() => window.print()}><Printer className="h-4 w-4" />Print or save as PDF</Button>)}
+        </PageHeader>
+        <div className={`${card} space-y-3 p-5`}>
+          <PeriodPicker {...p} today={today} onChange={choose} />
+          {(bad || (data?.own && cannot)) && <p className="text-sm text-destructive">{bad ?? cannot}</p>}
+          {same[0] && !current && <p className="flex items-start gap-2 rounded-lg bg-alert/10 px-3 py-2 text-sm"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-alert" />{same[0].changed} {same[0].changed === 1 ? "day was" : "days were"} changed after the PDF {exportRef(same[0])} was exported. {data?.own ? "That PDF is out of date, so export again." : "Ask for a new PDF, or use this page."}</p>}
+        </div>
+        {error && <p className="rounded-lg border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm">{error.message}</p>}
+      </div>
+
+      {data && t && !bad && (
+        <article className="mx-auto max-w-[210mm] bg-white px-4 py-6 text-[13px] text-foreground shadow-md ring-1 ring-border sm:px-[14mm] sm:py-[12mm] print:max-w-none print:p-0 print:shadow-none print:ring-0">
+          <header className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-primary pb-4">
+            <img src="/nium-logo.png" alt="National Institute of Urban Management" width={433} height={116} className="h-auto w-44" />
+            <div className="sm:text-right print:text-right"><h2 className="font-serif text-xl font-bold leading-tight text-primary">Work Done Report</h2><p className="mt-1 text-sm">{fmtDate(p.from)} to {fmtDate(p.to)}</p></div>
+          </header>
+          {current
+            ? <p className="mt-3 text-xs">Reference <b>{exportRef(current)}</b>, exported {fmtTime(current.exported_at)}</p>
+            : <p className="mt-3 rounded border-2 border-destructive px-3 py-1.5 text-center text-sm font-bold text-destructive">DRAFT: {same.length ? "changed after it was exported" : "not exported"}</p>}
+          <dl className="mt-3 grid gap-x-6 gap-y-1 border-b pb-3 text-xs sm:grid-cols-3 print:grid-cols-3">
+            {[["Name", data.name], ["Team", data.teams.map((x) => x.name).join(", ") || "None"], ["Lead", [...new Set(data.teams.map((x) => x.lead).filter(Boolean))].join(", ") || "None"]].map(([k, v]) => <div key={k}><dt className="text-muted-foreground">{k}</dt><dd className="font-medium">{v}</dd></div>)}
+          </dl>
+          <dl className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-md border bg-border sm:grid-cols-5 print:grid-cols-5">
+            {[["Days reported", t.worked], ["Hours", Number(t.hours.toFixed(2))], ["Leave", t.leave], ["Holidays", t.closed], ["Not filed", t.missing]].map(([k, v]) => <div key={k} className="bg-white px-3 py-2"><dt className="text-xs text-muted-foreground">{k}</dt><dd className="font-serif text-lg font-semibold tabular-nums">{v}</dd></div>)}
+          </dl>
+
+          {t.byProject.length > 0 && (
+            <section className="print-break mt-5">
+              <h3 className="mb-1 font-serif text-base font-semibold text-primary">Hours by project</h3>
+              <ul className="divide-y border-y">{t.byProject.map(([name, h]) => <li key={name} className="flex justify-between gap-4 px-2 py-1.5"><span>{name}</span><span className="shrink-0 tabular-nums">{showHours(h)}</span></li>)}</ul>
+            </section>
+          )}
+
+          <section className="mt-5">
+            <h3 className="mb-1 font-serif text-base font-semibold text-primary">Day by day</h3>
+            <div className="overflow-x-auto print:overflow-visible">
+              <table className="w-full min-w-[36rem] border-collapse print:min-w-0">
+                <thead><tr><th className={`${th} w-28`}>Date</th><th className={th}>Work done</th><th className={`${th} w-14 text-right`}>Hours</th><th className={`${th} w-24`}>Status</th></tr></thead>
+                <tbody>
+                  {daysOf(p.from, p.to).map((d) => {
+                    const r = data.reports.find((x) => x.day === d);
+                    const state = dayState(d, data.today, data.since, r, data.holidays);
+                    if (!r?.entries.length)
+                      return <tr key={d} className="print-break"><td className={`${td} tabular-nums`}>{fmtDay(d)}</td><td colSpan={3} className={`${td} ${state === "missing" ? "font-medium text-destructive" : "text-muted-foreground"}`}>{state === "leave" ? "Leave" : state === "closed" ? closedFor(d, data.holidays) : state === "missing" ? "Not filed" : state === "due" ? "Not filed yet" : ""}</td></tr>;
+                    return (
+                      <Fragment key={d}>
+                        {r.entries.map((e, i) => (
+                          <tr key={i} className="print-break">
+                            <td className={`${td} tabular-nums`}>{i === 0 && <>{fmtDay(d)}{r.kind !== "Office" && <span className="block text-xs text-muted-foreground">{r.kind}</span>}</>}</td>
+                            <td className={td}><b className="font-medium">{e.project_name ?? OTHER_WORK}</b><span className="block whitespace-pre-line break-words">{e.work}</span>{i === r.entries.length - 1 && r.problem && <span className="mt-1 block whitespace-pre-line break-words text-xs"><b>Needs help:</b> {r.problem}</span>}</td>
+                            <td className={`${td} text-right tabular-nums`}>{e.hours}</td>
+                            <td className={td}>{e.done ? "Done" : "In progress"}</td>
+                          </tr>
+                        ))}
+                      </Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <footer className="print-break mt-14 grid grid-cols-2 gap-16 text-xs"><p className="border-t pt-1.5">Signature of {data.name}</p><p className="border-t pt-1.5">Signature of the lead</p></footer>
+        </article>
+      )}
+
+      {!!data?.exports.length && (
+        <section className={`${card} no-print`}>
+          <header className="border-b bg-muted/40 px-5 py-3"><h2 className="font-serif text-base font-semibold">Exported reports</h2><p className="text-xs text-muted-foreground">Compare the reference with the one printed on the PDF.</p></header>
+          <ul className="divide-y text-sm">
+            {data.exports.map((e) => {
+              // An earlier export of the same days locks this one's days too.
+              const locks = data.exports.filter((x) => x.from_day <= e.from_day && x.to_day >= e.to_day).map((x) => x.locks_at).sort()[0]!;
+              const locked = isLocked({ locks_at: locks }, new Date());
+              return (
+                <li key={e.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-2.5">
+                  <button type="button" onClick={() => choose({ from: e.from_day, to: e.to_day })} className="font-medium hover:text-primary hover:underline">{fmtDate(e.from_day)} to {fmtDate(e.to_day)}</button>
+                  <span className="text-muted-foreground">{exportRef(e)}, {fmtTime(e.exported_at)}</span>
+                  {e.changed > 0 && <span className="inline-flex items-center gap-1 font-medium"><AlertTriangle className="h-3.5 w-3.5 text-alert" />Changed after export</span>}
+                  <span className="ml-auto text-muted-foreground">{locked ? "Locked" : `Locks ${fmtTime(locks)}`}{e.reopened_by && `, reopened by ${e.reopened_by}`}</span>
+                  {locked && me.role === "admin" && <Button variant="outline" size="sm" onClick={() => reopen(e)}><LockOpen className="h-4 w-4" />Reopen</Button>}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
+      <Dialog open={asking} onOpenChange={setAsking}>
+        <DialogContent className="max-w-md">
+          <DialogTitle className="font-serif">Export {fmtDate(p.from)} to {fmtDate(p.to)}?</DialogTitle>
+          <DialogDescription>You can correct these days for {LOCK_DAYS} more days. After that they are locked, and only an admin can reopen them. Exporting again does not give more time.</DialogDescription>
+          {!!t?.missing && <p className="flex items-start gap-2 rounded-lg bg-alert/10 px-3 py-2 text-sm"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-alert" /><span><b>{t.missing} {t.missing === 1 ? "day has" : "days have"} no report.</b> Write what is missing first under <Link to="/app/day" className="font-medium text-brand hover:underline">My daily report</Link>, or the PDF will say “Not filed”.</span></p>}
+          <div className="flex justify-end gap-2"><Button variant="ghost" onClick={() => setAsking(false)}>Cancel</Button><Button disabled={busy} onClick={doExport}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}Export PDF</Button></div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

@@ -23,6 +23,7 @@ import { Route as AppRoomRouteImport } from './routes/app.room'
 import { Route as AppTeamReportsRouteImport } from './routes/app.team-reports'
 import { Route as AppTeamsRouteImport } from './routes/app.teams'
 import { Route as AppVerticalRouteImport } from './routes/app.vertical'
+import { Route as AppWorkReportRouteImport } from './routes/app.work-report'
 import { Route as ApiFilesIdRouteImport } from './routes/api.files.$id'
 import { Route as ApiRaFilesIdRouteImport } from './routes/api.ra-files.$id'
 import { Route as ApiRecordsIdRouteImport } from './routes/api.records.$id'
@@ -112,6 +113,11 @@ const AppTeamsRoute = AppTeamsRouteImport.update({
 const AppVerticalRoute = AppVerticalRouteImport.update({
   id: '/vertical',
   path: '/vertical',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppWorkReportRoute = AppWorkReportRouteImport.update({
+  id: '/work-report',
+  path: '/work-report',
   getParentRoute: () => AppRoute,
 } as any)
 const ApiFilesIdRoute = ApiFilesIdRouteImport.update({
@@ -230,6 +236,7 @@ export interface FileRoutesByFullPath {
   '/app/team-reports': typeof AppTeamReportsRoute
   '/app/teams': typeof AppTeamsRoute
   '/app/vertical': typeof AppVerticalRoute
+  '/app/work-report': typeof AppWorkReportRoute
   '/api/files/$id': typeof ApiFilesIdRoute
   '/api/ra-files/$id': typeof ApiRaFilesIdRoute
   '/api/records/$id': typeof ApiRecordsIdRoute
@@ -266,6 +273,7 @@ export interface FileRoutesByTo {
   '/app/team-reports': typeof AppTeamReportsRoute
   '/app/teams': typeof AppTeamsRoute
   '/app/vertical': typeof AppVerticalRoute
+  '/app/work-report': typeof AppWorkReportRoute
   '/api/files/$id': typeof ApiFilesIdRoute
   '/api/ra-files/$id': typeof ApiRaFilesIdRoute
   '/api/records/$id': typeof ApiRecordsIdRoute
@@ -303,6 +311,7 @@ export interface FileRoutesById {
   '/app/team-reports': typeof AppTeamReportsRoute
   '/app/teams': typeof AppTeamsRoute
   '/app/vertical': typeof AppVerticalRoute
+  '/app/work-report': typeof AppWorkReportRoute
   '/api/files/$id': typeof ApiFilesIdRoute
   '/api/ra-files/$id': typeof ApiRaFilesIdRoute
   '/api/records/$id': typeof ApiRecordsIdRoute
@@ -341,6 +350,7 @@ export interface FileRouteTypes {
     | '/app/team-reports'
     | '/app/teams'
     | '/app/vertical'
+    | '/app/work-report'
     | '/api/files/$id'
     | '/api/ra-files/$id'
     | '/api/records/$id'
@@ -377,6 +387,7 @@ export interface FileRouteTypes {
     | '/app/team-reports'
     | '/app/teams'
     | '/app/vertical'
+    | '/app/work-report'
     | '/api/files/$id'
     | '/api/ra-files/$id'
     | '/api/records/$id'
@@ -413,6 +424,7 @@ export interface FileRouteTypes {
     | '/app/team-reports'
     | '/app/teams'
     | '/app/vertical'
+    | '/app/work-report'
     | '/api/files/$id'
     | '/api/ra-files/$id'
     | '/api/records/$id'
@@ -543,6 +555,13 @@ declare module '@tanstack/react-router' {
       path: '/vertical'
       fullPath: '/app/vertical'
       preLoaderRoute: typeof AppVerticalRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/work-report': {
+      id: '/app/work-report'
+      path: '/work-report'
+      fullPath: '/app/work-report'
+      preLoaderRoute: typeof AppWorkReportRouteImport
       parentRoute: typeof AppRoute
     }
     '/api/files/$id': {
@@ -699,6 +718,7 @@ interface AppRouteChildren {
   AppTeamReportsRoute: typeof AppTeamReportsRoute
   AppTeamsRoute: typeof AppTeamsRoute
   AppVerticalRoute: typeof AppVerticalRoute
+  AppWorkReportRoute: typeof AppWorkReportRoute
   AppAdminCalendarRoute: typeof AppAdminCalendarRoute
   AppAdminResearchRoute: typeof AppAdminResearchRoute
   AppAdminUsersRoute: typeof AppAdminUsersRoute
@@ -729,6 +749,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppTeamReportsRoute: AppTeamReportsRoute,
   AppTeamsRoute: AppTeamsRoute,
   AppVerticalRoute: AppVerticalRoute,
+  AppWorkReportRoute: AppWorkReportRoute,
   AppAdminCalendarRoute: AppAdminCalendarRoute,
   AppAdminResearchRoute: AppAdminResearchRoute,
   AppAdminUsersRoute: AppAdminUsersRoute,

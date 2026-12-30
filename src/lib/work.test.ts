@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canWrite, closedFor, dayState, draftProblem, editsTeam, optionalOn, seesTeam, type DayDraft, type Holiday } from "./work";
+import { closedFor, dayAccess, dayState, draftProblem, editsTeam, exportProblem, lastPeriod, periodProblem, periodTotals, optionalOn, seesTeam, type DayDraft, type DayExport, type Holiday } from "./work";
 
 const holidays: Holiday[] = [
   { id: "1", day: "2027-01-14", name: "Bhogi", optional: false },
@@ -25,10 +25,48 @@ describe("working days", () => {
     expect(state("2027-01-19", null)).toBe("none");
     expect(dayState("2027-01-19", "2027-01-20", "2027-01-05", { kind: "Leave" }, holidays)).toBe("leave");
   });
-  it("lets a report be written for a week", () => {
-    expect(canWrite("2027-01-13", "2027-01-20")).toBe(true);
-    expect(canWrite("2027-01-12", "2027-01-20")).toBe(false);
-    expect(canWrite("2027-01-21", "2027-01-20")).toBe(false);
+});
+
+describe("changing a report", () => {
+  const today = "2026-12-23";
+  const now = new Date("2026-12-23T06:00:00Z");
+  const exp = (p: Partial<DayExport>): DayExport => ({ id: "e", from_day: "2026-11-22", to_day: "2026-12-21", exported_at: "2026-12-22T06:00:00Z", locks_at: "2026-12-24T06:00:00Z", reopened_at: null, reopened_by: null, changed: 0, ...p });
+  it("is open for 30 days", () => {
+    expect(dayAccess("2026-11-23", today, now, [])).toBe("open");
+    expect(dayAccess("2026-11-22", today, now, [])).toBe("old");
+    expect(dayAccess("2026-12-24", today, now, [])).toBe("future");
+  });
+  it("locks 2 days after an export, however often it is exported again", () => {
+    expect(dayAccess("2026-12-10", today, now, [exp({})])).toBe("open");
+    const later = new Date("2026-12-24T06:00:00Z");
+    expect(dayAccess("2026-12-10", "2026-12-24", later, [exp({}), exp({ locks_at: "2026-12-26T00:00:00Z" })])).toBe("locked");
+    expect(dayAccess("2026-12-22", "2026-12-24", later, [exp({})])).toBe("open");
+  });
+  it("opens even older days when an admin reopens the period", () => {
+    const e = exp({ locks_at: "2027-02-03T00:00:00Z", reopened_at: "2027-02-01T00:00:00Z" });
+    expect(dayAccess("2026-11-22", "2027-02-02", new Date("2027-02-02T00:00:00Z"), [e])).toBe("open");
+    expect(dayAccess("2026-11-22", "2027-02-04", new Date("2027-02-04T00:00:00Z"), [e])).toBe("locked");
+  });
+});
+
+describe("a period", () => {
+  it("runs from the 22nd to the 21st", () => {
+    expect(lastPeriod("2026-12-30")).toEqual({ from: "2026-11-22", to: "2026-12-21" });
+    expect(lastPeriod("2026-12-21")).toEqual({ from: "2026-11-22", to: "2026-12-21" });
+    expect(lastPeriod("2027-01-20")).toEqual({ from: "2026-11-22", to: "2026-12-21" });
+    expect(lastPeriod("2027-01-22")).toEqual({ from: "2026-12-22", to: "2027-01-21" });
+  });
+  it("must make sense and be over before it is exported", () => {
+    expect(periodProblem("2026-12-21", "2026-11-22")).toMatch(/before/);
+    expect(periodProblem("2026-01-01", "2026-12-31")).toBeNull();
+    expect(periodProblem("2026-01-01", "2027-01-02")).toMatch(/366/);
+    expect(exportProblem("2026-12-01", "2026-12-31", "2026-12-30")).toMatch(/isn't over/);
+    expect(exportProblem("2026-12-01", "2026-12-30", "2026-12-30")).toBeNull();
+  });
+  it("adds up its days and hours", () => {
+    const r = (day: string, kind: "Office" | "Leave", hours: number[]) => ({ id: day, user_id: "u", day, kind, problem: null, created_at: "", updated_at: "", entries: hours.map((h, i) => ({ project_id: null, project_name: i ? null : "A", work: "x", hours: h, done: true })) });
+    const t = periodTotals("2027-01-11", "2027-01-17", "2027-01-20", "2027-01-01", [r("2027-01-11", "Office", [4, 2.5]), r("2027-01-12", "Leave", [])], holidays);
+    expect(t).toMatchObject({ worked: 1, leave: 1, closed: 2, missing: 3, hours: 6.5, byProject: [["A", 4], ["Other office work", 2.5]] });
   });
 });
 
@@ -36,13 +74,13 @@ describe("a daily report", () => {
   const draft = (p: Partial<DayDraft>): DayDraft => ({ day: "2027-01-20", kind: "Office", problem: null, entries: [{ project_id: null, work: "Files", hours: 7.5, done: true }], ...p });
   const line = (hours: number, work = "x") => ({ project_id: null, work, hours, done: false });
   it("needs work and hours, except on leave", () => {
-    expect(draftProblem(draft({}), "2027-01-20")).toBeNull();
-    expect(draftProblem(draft({ kind: "Leave", entries: [] }), "2027-01-20")).toBeNull();
-    expect(draftProblem(draft({ entries: [] }), "2027-01-20")).toMatch(/at least one/);
-    expect(draftProblem(draft({ entries: [line(2, " ")] }), "2027-01-20")).toMatch(/what was done/);
-    expect(draftProblem(draft({ entries: [line(NaN)] }), "2027-01-20")).toMatch(/hours/);
-    expect(draftProblem(draft({ entries: [line(0.1)] }), "2027-01-20")).toMatch(/quarters/);
-    expect(draftProblem(draft({ entries: [line(9), line(8)] }), "2027-01-20")).toMatch(/more than 16/);
+    expect(draftProblem(draft({}))).toBeNull();
+    expect(draftProblem(draft({ kind: "Leave", entries: [] }))).toBeNull();
+    expect(draftProblem(draft({ entries: [] }))).toMatch(/at least one/);
+    expect(draftProblem(draft({ entries: [line(2, " ")] }))).toMatch(/what was done/);
+    expect(draftProblem(draft({ entries: [line(NaN)] }))).toMatch(/hours/);
+    expect(draftProblem(draft({ entries: [line(0.1)] }))).toMatch(/quarters/);
+    expect(draftProblem(draft({ entries: [line(9), line(8)] }))).toMatch(/more than 16/);
   });
 });
 

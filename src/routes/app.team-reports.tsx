@@ -1,19 +1,21 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { toast } from "sonner";
+import { ChevronLeft, ChevronRight, FileDown, FileSpreadsheet } from "lucide-react";
 import { PageHeader } from "@/components/projects";
 import { card, Empty, selectCls } from "@/components/ra/common";
-import { MonthCalendar, ReportLines } from "@/components/work";
+import { MonthCalendar, PeriodPicker, ReportLines } from "@/components/work";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { homeFor } from "@/lib/data";
+import { fmtDate, homeFor } from "@/lib/data";
 import { monthOf } from "@/lib/ra";
 import { addDays, fmtDay, indiaNow } from "@/lib/room";
 import { readsProjects } from "@/lib/types";
-import { closedFor, dayState, hoursOf, optionalOn, showHours, type DayReport, type DayState } from "@/lib/work";
-import { personMonthQuery, teamDayQuery } from "@/lib/work.functions";
+import { closedFor, dayState, hoursOf, lastPeriod, optionalOn, OTHER_WORK, periodProblem, periodTotals, showHours, type DayReport, type DayState } from "@/lib/work";
+import { getTeamPeriod, personMonthQuery, teamDayQuery } from "@/lib/work.functions";
+import { downloadXlsx, type Cell } from "@/lib/xlsx";
 
 export const Route = createFileRoute("/app/team-reports")({
   head: () => ({ meta: [{ title: "Team reports · Program Monitoring Center" }] }),
@@ -37,6 +39,7 @@ function TeamReports() {
   const [day, setDay] = useState(now);
   const [team, setTeam] = useState("");
   const [view, setView] = useState("all");
+  const [exporting, setExporting] = useState(false);
   const [person, setPerson] = useState<{ id: string; name: string } | null>(null);
   const { data, error, isPlaceholderData } = useQuery({ ...teamDayQuery(day), placeholderData: keepPreviousData });
 
@@ -55,7 +58,9 @@ function TeamReports() {
 
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="Daily work" title="Team reports" description="Who has written their daily report, what they did, and who needs help." />
+      <PageHeader eyebrow="Daily work" title="Team reports" description="Who has written their daily report, what they did, and who needs help.">
+        {!!data?.people.length && <Button variant="outline" onClick={() => setExporting(true)}><FileDown className="h-4 w-4" />Export a period</Button>}
+      </PageHeader>
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="outline" size="icon" aria-label="Previous day" onClick={() => setDay(addDays(day, -1))}><ChevronLeft className="h-4 w-4" /></Button>
         <Input type="date" aria-label="Day" value={day} max={now} onChange={(e) => e.target.value && e.target.value <= now && setDay(e.target.value)} className="w-40" />
@@ -97,7 +102,50 @@ function TeamReports() {
           </ul>
         </>
       )}
+      <Dialog open={exporting} onOpenChange={setExporting}><DialogContent className="max-w-2xl">{data && <ExportTeams today={data.today} teams={data.teams} team={team} />}</DialogContent></Dialog>
       <Dialog open={!!person} onOpenChange={(o) => !o && setPerson(null)}><DialogContent className="max-h-[92dvh] max-w-3xl overflow-y-auto">{person && <PersonMonth key={person.id} person={person} start={monthOf(day)} />}</DialogContent></Dialog>
+    </div>
+  );
+}
+
+/** Excel files of everyone's reports. They lock nothing: only a person's own export does. */
+function ExportTeams({ today, teams, team: start }: { today: string; teams: { id: string; name: string }[]; team: string }) {
+  const [p, setP] = useState(lastPeriod(today));
+  const [team, setTeam] = useState(start);
+  const [busy, setBusy] = useState(false);
+  const wrong = periodProblem(p.from, p.to, 92);
+  async function download(kind: "summary" | "lines") {
+    setBusy(true);
+    try {
+      const d = await getTeamPeriod({ data: p });
+      const people = d.people.filter((x) => !team || x.teams.some((t) => t.id === team));
+      const header = kind === "summary" ? ["Name", "Teams", "Days reported", "Leave", "Not filed", "Hours"] : ["Name", "Date", "Day", "Type", "Project", "Work done", "Hours", "Status", "Needs help"];
+      const rows = people.flatMap((x): Cell[][] => {
+        const own = d.reports.filter((r) => r.user_id === x.id).sort((a, b) => a.day.localeCompare(b.day));
+        if (kind === "summary") {
+          const t = periodTotals(p.from, p.to, d.today, x.since, own, d.holidays);
+          return [[x.name, x.teams.map((k) => k.name).join(", "), t.worked, t.leave, t.missing, t.hours]];
+        }
+        return own.flatMap((r): Cell[][] => {
+          const first: Cell[] = [x.name, fmtDate(r.day), fmtDay(r.day, { weekday: "short" }), r.kind];
+          return r.entries.length ? r.entries.map((e, i) => [...first, e.project_name ?? OTHER_WORK, e.work, e.hours, e.done ? "Done" : "In progress", i ? null : r.problem]) : [[...first, null, null, null, null, r.problem]];
+        });
+      });
+      if (!rows.length) toast.error("No reports in this period.");
+      else downloadXlsx(`Daily work ${kind === "summary" ? "summary" : "details"} ${p.from} to ${p.to}.xlsx`, "Daily work", header, rows);
+    } catch (e) { toast.error((e as Error).message); }
+    setBusy(false);
+  }
+  return (
+    <div className="space-y-5">
+      <div><DialogTitle className="font-serif">Export a period</DialogTitle><DialogDescription>For one person's PDF, click their name in the list.</DialogDescription></div>
+      <PeriodPicker {...p} today={today} onChange={setP} />
+      {teams.length > 1 && <label className="block space-y-1 text-sm"><span className="font-medium">Team</span><select className={selectCls} value={team} onChange={(e) => setTeam(e.target.value)}><option value="">All teams</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>}
+      {wrong && <p className="text-sm text-destructive">{wrong}</p>}
+      <div className="flex flex-wrap gap-2">
+        <Button disabled={busy || !!wrong} onClick={() => download("summary")}><FileSpreadsheet className="h-4 w-4" />Summary, one row per person</Button>
+        <Button variant="outline" disabled={busy || !!wrong} onClick={() => download("lines")}><FileSpreadsheet className="h-4 w-4" />All work done</Button>
+      </div>
     </div>
   );
 }
@@ -108,7 +156,7 @@ function PersonMonth({ person, start }: { person: { id: string; name: string }; 
   const total = hoursOf(data?.reports.flatMap((r) => r.entries) ?? []);
   return (
     <div className="space-y-4">
-      <div><DialogTitle className="font-serif">{person.name}</DialogTitle><DialogDescription>{data ? `${data.reports.length} ${data.reports.length === 1 ? "report" : "reports"}, ${showHours(total)} this month` : "Loading…"}</DialogDescription></div>
+      <div><DialogTitle className="font-serif">{person.name}</DialogTitle><DialogDescription>{data ? `${data.reports.length} ${data.reports.length === 1 ? "report" : "reports"}, ${showHours(total)} this month` : "Loading…"}</DialogDescription><Button asChild variant="outline" size="sm" className="mt-3"><Link to="/app/work-report" search={{ person: person.id }}><FileDown className="h-4 w-4" />Report for a period (PDF)</Link></Button></div>
       {error && <p className="text-sm text-destructive">{error.message}</p>}
       {data && (
         <div className="grid items-start gap-4 sm:grid-cols-[18rem_minmax(0,1fr)]">
