@@ -3,14 +3,15 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { CopyPlus, FileDown, Loader2, Plus, Trash2 } from "lucide-react";
+import { OTHER, ProjectPicker } from "@/components/project-picker";
 import { PageHeader } from "@/components/projects";
-import { card, selectCls } from "@/components/ra/common";
+import { card } from "@/components/ra/common";
 import { fmtTime, MonthCalendar, ReportLines } from "@/components/work";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { monthOf } from "@/lib/ra";
 import { fmtDay, indiaNow } from "@/lib/room";
-import { ACCESS_WORDS, closedFor, dayAccess, DAY_KINDS, dayState, draftProblem, EDIT_DAYS, locksOn, MAX_LINES, optionalOn, OTHER_WORK, type DayDraft, type DayExport, type DayReport, type Holiday } from "@/lib/work";
+import { ACCESS_WORDS, closedFor, dayAccess, DAY_KINDS, dayState, draftProblem, EDIT_DAYS, locksOn, MAX_LINES, optionalOn, OTHER_WORK, type DayDraft, type DayExport, type DayReport, type Holiday, type ProjectChoice } from "@/lib/work";
 import { myMonthQuery, saveDay } from "@/lib/work.functions";
 
 export const Route = createFileRoute("/app/day")({
@@ -55,7 +56,7 @@ function MyDay() {
 
 const readers = (teams: { lead: string | null; vertical: string | null }[]) => [...new Set(teams.flatMap((t) => [t.lead ?? "your team's lead", ...(t.vertical ? [`the head of ${t.vertical}`] : [])]))].join(", ");
 
-type MonthData = { today: string; since: string | null; reports: DayReport[]; holidays: Holiday[]; exports: DayExport[]; projects: { id: string; name: string; vertical: string; own: boolean }[]; last: DayReport | null };
+type MonthData = { today: string; since: string | null; reports: DayReport[]; holidays: Holiday[]; exports: DayExport[]; projects: ProjectChoice[]; last: DayReport | null };
 
 function daysMissing(d: MonthData, month: string) {
   let n = 0;
@@ -68,7 +69,6 @@ function daysMissing(d: MonthData, month: string) {
 
 /** `project` is a project id, OTHER for other office work, or empty while nothing is chosen. */
 type Line = { project: string; work: string };
-const OTHER = "other";
 const blank: Line = { project: "", work: "" };
 const toLines = (r: DayReport): Line[] => r.entries.map((e) => ({ project: e.project_id ?? OTHER, work: e.work }));
 
@@ -86,8 +86,6 @@ function DayForm({ day, report, data, onDirty }: { day: string; report: DayRepor
   const optional = optionalOn(day, data.holidays);
   const access = dayAccess(day, data.today, new Date(), data.exports);
   const locks = locksOn(day, data.exports);
-  const own = data.projects.filter((p) => p.own);
-  const verticals = [...new Set(data.projects.filter((p) => !p.own).map((p) => p.vertical))];
   const draft: DayDraft = { day, kind, problem: problem.trim() || null, entries: lines.map((l) => ({ project_id: l.project === OTHER || !l.project ? null : l.project, work: l.work.trim() })) };
   const wrong = kind !== "Leave" && lines.some((l) => !l.project) ? `Choose a project on every line, or “${OTHER_WORK}”.` : draftProblem(draft);
   const put = (i: number, patch: Partial<Line>) => { touch(); setLines((all) => all.map((l, j) => (j === i ? { ...l, ...patch } : l))); };
@@ -141,13 +139,8 @@ function DayForm({ day, report, data, onDirty }: { day: string; report: DayRepor
           <div className="space-y-3">
             {lines.map((l, i) => (
               <div key={i} className="space-y-2 rounded-lg border bg-muted/20 p-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <select aria-label={`Line ${i + 1}: project`} aria-invalid={tried && !l.project} className={`${selectCls} min-w-0 flex-1 basis-56 aria-[invalid=true]:border-destructive`} value={l.project} onChange={(e) => put(i, { project: e.target.value })}>
-                    <option value="">Choose the project</option>
-                    <option value={OTHER}>{OTHER_WORK} (no project)</option>
-                    {own.length > 0 && <optgroup label="My team's projects">{own.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</optgroup>}
-                    {verticals.map((v) => <optgroup key={v} label={v}>{data.projects.filter((p) => !p.own && p.vertical === v).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</optgroup>)}
-                  </select>
+                <div className="flex items-center gap-2">
+                  <ProjectPicker label={`Line ${i + 1}: project`} value={l.project} onChange={(project) => put(i, { project })} projects={data.projects} invalid={tried && !l.project} />
                   {lines.length > 1 && <Button type="button" variant="ghost" size="icon" aria-label={`Remove line ${i + 1}`} onClick={() => { touch(); setLines(lines.filter((_, j) => j !== i)); }}><Trash2 className="h-4 w-4" /></Button>}
                 </div>
                 <Textarea rows={2} maxLength={1000} aria-label={`Line ${i + 1}: work done`} aria-invalid={tried && !l.work.trim()} placeholder="What you did, e.g. Checked the DPR drawings and sent comments to the consultant" value={l.work} onChange={(e) => put(i, { work: e.target.value })} />

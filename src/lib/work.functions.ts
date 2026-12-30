@@ -24,17 +24,21 @@ export const getMyMonth = createServerFn({ method: "GET" })
     const p = monthPeriod(data.month);
     const mine = (await allTeams()).filter((t) => t.members.some((m) => m.id === me.id));
     const today = indiaNow().date;
-    const [reports, holidays, exports, last] = await Promise.all([
+    const [reports, holidays, exports, last, used] = await Promise.all([
       reportsOf([me.id], p.from, p.to),
       holidaysIn(p.from, p.to),
       exportsOf(me.id),
       // The newest earlier working report, for "copy from last time".
       db()<{ day: string }[]>`select day from day_reports where user_id = ${me.id} and kind <> 'Leave' and day < ${today} order by day desc limit 1`,
+      db()<{ id: string }[]>`select e.project_id as id from day_entries e join day_reports r on r.id = e.report_id where r.user_id = ${me.id} and e.project_id is not null group by 1 order by max(r.day) desc, 1 limit 5`,
     ]);
     const lastReport = last[0] ? (await reportsOf([me.id], last[0].day, last[0].day))[0] : undefined;
     // Every project can be chosen, by name only: people help on projects outside their own team.
     const own = new Set(mine.flatMap((t) => t.projects).map((x) => x.id));
-    const projects = (await db()<{ id: string; name: string; vertical: string }[]>`select p.id, p.name, v.name as vertical from projects p join verticals v on v.id = p.vertical_id order by v.name, p.name`).map((p) => ({ ...p, own: own.has(p.id) }));
+    const projects = (await db()<{ id: string; name: string; vertical: string }[]>`select p.id, p.name, v.name as vertical from projects p join verticals v on v.id = p.vertical_id order by v.name, p.name`).map((p) => {
+      const at = used.findIndex((u) => u.id === p.id);
+      return { ...p, own: own.has(p.id), recent: at < 0 ? null : at };
+    });
     const since = mine.flatMap((t) => t.members.filter((m) => m.id === me.id).map((m) => m.since)).sort()[0] ?? null;
     return { today, reports, holidays, exports, projects, since, last: lastReport ?? null, teams: mine.map((t) => ({ name: t.name, lead: t.lead, vertical: t.vertical })) };
   });

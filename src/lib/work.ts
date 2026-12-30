@@ -100,6 +100,14 @@ export function dayState(day: string, today: string, since: string | null, repor
   return day === today ? "due" : "missing";
 }
 
+export type ProjectChoice = { id: string; name: string; vertical: string; /** One of the person's own teams' projects. */ own: boolean; /** 0 for the one reported last, then 1, 2…; null if not used lately. */ recent: number | null };
+/** Projects that have every word typed, anywhere in the name or vertical: used and team projects first. */
+export function findProjects(all: ProjectChoice[], q: string, vertical: string | null) {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const rank = (p: ProjectChoice) => (p.recent !== null ? 0 : p.own ? 1 : 2);
+  return all.filter((p) => (!vertical || p.vertical === vertical) && words.every((w) => `${p.name} ${p.vertical}`.toLowerCase().includes(w))).sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+}
+
 export type DayDraft = { day: string; kind: DayKind; problem: string | null; entries: { project_id: string | null; work: string }[] };
 
 /** What stops a report being saved, or null. */

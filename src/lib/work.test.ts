@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { closedFor, dayAccess, dayState, draftProblem, editsTeam, exportProblem, lastPeriod, periodProblem, periodTotals, optionalOn, seesTeam, type DayDraft, type DayExport, type Holiday } from "./work";
+import { closedFor, dayAccess, dayState, draftProblem, editsTeam, exportProblem, findProjects, lastPeriod, periodProblem, periodTotals, optionalOn, seesTeam, type DayDraft, type DayExport, type Holiday } from "./work";
 
 const holidays: Holiday[] = [
   { id: "1", day: "2027-01-14", name: "Bhogi", optional: false },
@@ -46,6 +46,17 @@ describe("changing a report", () => {
     const e = exp({ locks_at: "2027-02-03T00:00:00Z", reopened_at: "2027-02-01T00:00:00Z" });
     expect(dayAccess("2026-11-22", "2027-02-02", new Date("2027-02-02T00:00:00Z"), [e])).toBe("open");
     expect(dayAccess("2026-11-22", "2027-02-04", new Date("2027-02-04T00:00:00Z"), [e])).toBe("locked");
+  });
+});
+
+describe("finding a project", () => {
+  const p = (id: string, name: string, vertical: string, own = false, recent: number | null = null) => ({ id, name, vertical, own, recent });
+  const all = [p("1", "Conservation of Ashurkhana - HMDA", "Heritage"), p("2", "Training for HMDA staff", "Training", true), p("3", "HMDA lake survey", "Informatics", false, 0)];
+  it("matches every word in any order, likely ones first", () => {
+    expect(findProjects(all, "hmda", null).map((x) => x.id)).toEqual(["3", "2", "1"]);
+    expect(findProjects(all, "hmda  conserv", null).map((x) => x.id)).toEqual(["1"]);
+    expect(findProjects(all, "", "Training").map((x) => x.id)).toEqual(["2"]);
+    expect(findProjects(all, "metro", null)).toEqual([]);
   });
 });
 
