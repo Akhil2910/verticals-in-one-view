@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Building2, ChevronLeft, ChevronRight, GraduationCap, Handshake, Layers, Maximize, Minimize, type LucideIcon } from "lucide-react";
 import { CountUp } from "@/components/charts";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { AGREEMENT_PHOTOS, EVENT_PHOTOS, type Picture } from "@/lib/live-photos";
+import { AGREEMENT_PHOTOS, EVENT_PHOTOS, EVENT_POSTERS, type Picture } from "@/lib/live-photos";
 import { getLive, type Live, type LivePicture } from "@/lib/live.functions";
 import { CLIENTS, CLIENTS_PICTURE, MORE_CLIENTS, groupedPartners, withUploads, type Partner } from "@/lib/partners";
 import { verticalStyle } from "@/lib/vertical-style";
@@ -126,8 +126,12 @@ function LivePage() {
           <Gallery pictures={[...uploaded(data.mous), ...AGREEMENT_PHOTOS]} label="MoU photos" />
         </Section>
 
-        <Section id="pictures" title="In pictures">
-          <Gallery pictures={[...uploaded(data.photos), ...EVENT_PHOTOS]} label="Event photos" />
+        <Section id="pictures" title="Gallery of Events">
+          <PhotoGrid pictures={[...uploaded(data.photos), ...EVENT_PHOTOS]} label="Event photos" />
+        </Section>
+
+        <Section title="Programmes and workshops">
+          <Gallery pictures={EVENT_POSTERS} label="Event posters" />
         </Section>
       </main>
 
@@ -231,6 +235,80 @@ function VerticalCard({ v, all }: { v: Live["verticals"][number]; all: Live["ver
 
 const uploaded = (list: LivePicture[]): Picture[] => list.map((p) => ({ src: `/api/records/${p.id}`, title: p.title, date: p.date }));
 
+const GRID_FIRST = 12;
+
+/** Photos in even tiles: the first rows, then all of them on request. */
+function PhotoGrid({ pictures, label }: { pictures: Picture[]; label: string }) {
+  const [open, setOpen] = useState<Picture | null>(null);
+  const [failed, setFailed] = useState<string[]>([]);
+  const [all, setAll] = useState(false);
+  const list = pictures.filter((p) => !failed.includes(p.src));
+  return (
+    <>
+      <ul aria-label={label} className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+        {(all ? list : list.slice(0, GRID_FIRST)).map((p) => (
+          <li key={p.src}>
+            <button type="button" onClick={() => setOpen(p)} title={p.title} className="group lift flex h-full w-full flex-col overflow-hidden rounded-xl border bg-card text-left shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <span className="block aspect-[3/2] w-full overflow-hidden bg-muted">
+                <img src={p.src} alt="" loading="lazy" onError={() => setFailed((f) => [...f, p.src])} className="h-full w-full object-cover object-[center_30%] transition duration-300 group-hover:scale-[1.04]" />
+              </span>
+              <Caption p={p} />
+            </button>
+          </li>
+        ))}
+      </ul>
+      {list.length > GRID_FIRST && (
+        <div className="mt-5 text-center">
+          <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="rounded-full border bg-card px-5 py-2 text-sm font-medium text-primary shadow-sm transition hover:bg-muted">{all ? "Show fewer" : `Show all ${list.length} photos`}</button>
+        </div>
+      )}
+      <Viewer pictures={list} open={open} setOpen={setOpen} />
+    </>
+  );
+}
+
+const day = (p: Picture) => p.when ?? (p.date ? new Date(`${p.date}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : null);
+
+function Caption({ p }: { p: Picture }) {
+  return (
+    <span className="block px-3 py-2">
+      <span className="line-clamp-2 min-h-[2lh] text-xs font-medium leading-snug">{p.title}</span>
+      <span className="mt-0.5 block min-h-[1lh] text-xs text-muted-foreground">{day(p)}</span>
+    </span>
+  );
+}
+
+/** One picture enlarged, with buttons and arrow keys to step through the rest. */
+function Viewer({ pictures, open, setOpen }: { pictures: Picture[]; open: Picture | null; setOpen: (p: Picture | null) => void }) {
+  const step = (by: 1 | -1) => {
+    const i = pictures.findIndex((p) => p.src === open?.src);
+    if (i >= 0) setOpen(pictures[(i + by + pictures.length) % pictures.length]!);
+  };
+  const button = "rounded-full border bg-card p-2 text-primary transition hover:bg-muted";
+  return (
+    <Dialog open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
+      <DialogContent aria-describedby={undefined} className="max-w-6xl" onKeyDown={(e) => { if (e.key === "ArrowRight") step(1); if (e.key === "ArrowLeft") step(-1); }}>
+        {open && (
+          <>
+            <DialogTitle className="pr-6 font-serif">{open.title}</DialogTitle>
+            <img key={open.src} src={open.src} alt={open.title} className="h-[45vh] w-full sm:h-[70vh] rounded-md bg-muted object-contain" />
+            <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
+              <span>{day(open)}</span>
+              {pictures.length > 1 && (
+                <span className="flex items-center gap-2">
+                  <span className="tabular-nums">{pictures.findIndex((p) => p.src === open.src) + 1} of {pictures.length}</span>
+                  <button type="button" onClick={() => step(-1)} aria-label="Previous picture" className={button}><ChevronLeft className="h-4 w-4" /></button>
+                  <button type="button" onClick={() => step(1)} aria-label="Next picture" className={button}><ChevronRight className="h-4 w-4" /></button>
+                </span>
+              )}
+            </div>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 /** One row of pictures that slides sideways, each in its own shape at the same height. */
 function Gallery({ pictures, label }: { pictures: Picture[]; label: string }) {
   const [open, setOpen] = useState<Picture | null>(null);
@@ -248,37 +326,25 @@ function Gallery({ pictures, label }: { pictures: Picture[]; label: string }) {
   }, []);
   const slide = (by: 1 | -1) => row.current?.scrollBy({ left: by * row.current.clientWidth * 0.8, behavior: "smooth" });
   const arrow = "absolute top-20 z-10 hidden rounded-full border bg-card p-2 text-primary shadow-md transition hover:bg-muted sm:block";
-  const date = (d?: string | null) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }) : null);
+  const list = pictures.filter((p) => !failed.includes(p.src));
   return (
     <>
       <div className="relative">
         {more.left && <button type="button" onClick={() => slide(-1)} aria-label="Earlier pictures" className={`${arrow} -left-4`}><ChevronLeft className="h-5 w-5" /></button>}
         {more.right && <button type="button" onClick={() => slide(1)} aria-label="More pictures" className={`${arrow} -right-4`}><ChevronRight className="h-5 w-5" /></button>}
         <ul ref={row} onScroll={measure} aria-label={label} className="flex snap-x gap-3 overflow-x-auto pb-6 pt-1 [scrollbar-width:thin]">
-          {pictures.filter((p) => !failed.includes(p.src)).map((p) => (
+          {list.map((p) => (
             <li key={p.src} className="shrink-0 snap-start">
               <button type="button" onClick={() => setOpen(p)} title={p.title} className="group block overflow-hidden rounded-lg border bg-card text-left lift shadow-sm">
                 <img src={p.src} alt="" loading="lazy" onLoad={measure} onError={() => setFailed((f) => [...f, p.src])} className="h-48 w-auto min-w-36 max-w-[80vw] bg-muted object-cover object-top transition duration-300 group-hover:scale-[1.04]" />
                 {/* Zero width of its own, so the caption wraps to the picture's width. */}
-                <span className="block w-0 min-w-full px-3 py-2">
-                  <span className="line-clamp-2 min-h-[2lh] text-xs font-medium leading-snug">{p.title}</span>
-                </span>
+                <span className="block w-0 min-w-full"><Caption p={p} /></span>
               </button>
             </li>
           ))}
         </ul>
       </div>
-      <Dialog open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
-        <DialogContent className="max-w-6xl">
-          {open && (
-            <>
-              <DialogTitle className="pr-6 font-serif">{open.title}</DialogTitle>
-              <img src={open.src} alt={open.title} className="max-h-[78vh] w-full rounded-md bg-muted object-contain" />
-              {open.date && <p className="text-sm text-muted-foreground">{date(open.date)}</p>}
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
+      <Viewer pictures={list} open={open} setOpen={setOpen} />
     </>
   );
 }
