@@ -1,7 +1,8 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, Search, type LucideIcon } from "lucide-react";
-import { byNewest, fmtDate, inCrores, inr, inrCompact, pct, searchText, totalHours, yetToReceive, progressNotApplicable, type Project, type Vertical } from "@/lib/data";
+import { byNewest, fmtDate, inCrores, inr, inrCompact, pct, searchText, totalHours, yetToReceive, progressNotApplicable, isTraining, type Project, type Vertical } from "@/lib/data";
+import type { Batch } from "@/lib/types";
 
 export const STATUSES = ["Ongoing", "Completed"] as const;
 
@@ -173,6 +174,7 @@ export function ProjectsTable({
               <tr key={p.id} onClick={() => navigate({ to: "/app/projects/$id", params: { id: p.id } })} className="row-hover cursor-pointer border-b last:border-b-0 active:bg-brand/15">
                 <td className="min-w-72 max-w-md px-4 py-3">
                   <Link to="/app/projects/$id" params={{ id: p.id }} className="font-medium text-foreground hover:text-primary hover:underline">{p.name}</Link>
+                  {p.batches?.length > 0 && <div className="text-xs text-muted-foreground">{p.batches.length} {p.batches.length === 1 ? "batch" : "batches"} · {(p.participants ?? 0).toLocaleString("en-IN")} participants</div>}
                   {(p.client_name || p.project_head) && (
                     <div className="text-xs text-muted-foreground">
                       {p.client_name && <span className="font-medium text-foreground/80">{p.client_name}</span>}
@@ -215,7 +217,8 @@ export function ProjectDetail({ p, verticalName, heading }: { p: Project; vertic
       ["1. Name of the Project / Programme", p.name],
       ["2. Name of the Vertical", verticalName],
       ["Client / Department", p.client_name],
-      ...(/capacity/i.test(verticalName) ? [["Number of participants", p.participants == null ? null : String(p.participants)] as [string, React.ReactNode]] : []),
+      ...(isTraining(verticalName) || p.participants != null ? [["Number of participants", p.participants == null ? null : p.participants.toLocaleString("en-IN")] as [string, React.ReactNode]] : []),
+      ...(p.batches?.length ? [["Training batches", <BatchTable batches={p.batches} />] as [string, React.ReactNode]] : []),
       ["3. Project Head / Team Members", p.project_head || p.team_members ? <>{p.project_head ?? "—"}{p.team_members ? <div className="text-muted-foreground">{p.team_members}</div> : null}</> : null],
       ["4. Commencement → proposed / completed date", p.start_date || p.end_date ? `${fmtDate(p.start_date)} → ${fmtDate(p.end_date)}` : null],
     ]],
@@ -264,6 +267,23 @@ export function ProjectDetail({ p, verticalName, heading }: { p: Project; vertic
         Last updated {new Date(p.updated_at).toLocaleString("en-IN")} {p.updated_by_name ? `by ${p.updated_by_name}` : ""}
       </footer>
     </article>
+  );
+}
+
+function BatchTable({ batches }: { batches: Batch[] }) {
+  return (
+    <table className="w-full text-sm">
+      <thead className="text-xs text-muted-foreground"><tr className="border-b"><th className="pb-1 pr-3 text-left font-medium">Batch</th><th className="pb-1 pr-3 text-left font-medium">Dates</th><th className="pb-1 text-right font-medium">Participants</th></tr></thead>
+      <tbody>
+        {batches.map((b, i) => (
+          <tr key={i} className="border-b last:border-b-0">
+            <td className="py-1 pr-3 align-top font-medium">{b.name}{b.venue && <span className="block text-xs font-normal text-muted-foreground">{b.venue}</span>}</td>
+            <td className="py-1 pr-3 align-top tabular-nums">{b.from || b.to ? (b.from === b.to || !b.to ? fmtDate(b.from) : `${fmtDate(b.from)} → ${fmtDate(b.to)}`) : "—"}</td>
+            <td className="py-1 text-right align-top tabular-nums">{b.participants == null ? "—" : b.participants.toLocaleString("en-IN")}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 

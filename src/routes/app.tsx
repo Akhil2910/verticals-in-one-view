@@ -1,7 +1,7 @@
 import { createFileRoute, Link, Outlet, redirect, useLocation, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Archive, CalendarClock, CalendarDays, CalendarX2, ClipboardList, FileDown, FileStack, NotebookPen, UsersRound, ExternalLink, LayoutDashboard, FolderKanban, MonitorPlay, GraduationCap, Layers, List, ListTodo, CalendarCheck, FilePlus2, FileWarning, History, Settings2, Users, FileText, KeyRound, LogOut, Menu, Plus, X } from "lucide-react";
+import { Archive, CalendarClock, CalendarDays, CalendarX2, ChartColumn, ClipboardList, FileDown, FileStack, NotebookPen, UsersRound, ExternalLink, LayoutDashboard, FolderKanban, MonitorPlay, GraduationCap, Layers, List, ListTodo, CalendarCheck, FilePlus2, FileWarning, History, Settings2, Users, FileText, KeyRound, LogOut, Menu, Plus, X } from "lucide-react";
 import { signOut as endSession } from "@/lib/api.functions";
 import { fetchMe, homeFor, projectsQuery, verticalsQuery } from "@/lib/data";
 import { readsProjects } from "@/lib/types";
@@ -16,7 +16,7 @@ export const Route = createFileRoute("/app")({
     // Accounts with a temporary password must pick their own before doing anything else.
     if (me.mustChangePassword && location.pathname !== "/app/account") throw redirect({ to: "/app/account" });
     // Reporting Officers, Research Associates and staff have only the pages named here.
-    const pages = me.role === "staff" || me.role === "hr" ? /^\/app\/(hr-reports|day|work-report|team-reports|teams|room|account)(\/|$)/ : /^\/app\/(research|day|work-report|team-reports|teams|room|account)(\/|$)/;
+    const pages = me.role === "staff" || me.role === "hr" ? /^\/app\/(hr-reports|day|work-report|team-reports|team-analysis|teams|room|account)(\/|$)/ : /^\/app\/(research|day|work-report|team-reports|team-analysis|teams|room|account)(\/|$)/;
     if (!readsProjects(me.role) && !pages.test(location.pathname)) throw redirect({ to: homeFor(me.role) });
     return { me };
   },
@@ -87,6 +87,7 @@ function AppLayout() {
         {(isStaff || me.inTeam) && <Link to="/app/day" className={linkCls} activeProps={activeCls}><NotebookPen className="h-4 w-4" />My daily report</Link>}
         {(isStaff || me.inTeam) && <Link to="/app/work-report" className={linkCls} activeProps={activeCls} activeOptions={{ includeSearch: false }}><FileDown className="h-4 w-4" />Monthly report</Link>}
         {seesTeams && <Link to="/app/team-reports" className={linkCls} activeProps={activeCls}><ClipboardList className="h-4 w-4" />Team reports</Link>}
+        {seesTeams && <Link to="/app/team-analysis" className={linkCls} activeProps={activeCls} activeOptions={{ includeSearch: false }}><ChartColumn className="h-4 w-4" />Work analysis</Link>}
         {seesTeams && <Link to="/app/teams" className={linkCls} activeProps={activeCls}><UsersRound className="h-4 w-4" />Teams</Link>}
       </NavGroup>}
       {!isStaff && <NavGroup title="Research Associates">

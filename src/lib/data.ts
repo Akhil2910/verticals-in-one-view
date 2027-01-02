@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { getMe, getProject, listProjects, listVerticals } from "./api.functions";
-import type { Project, ProjectInput, Role, Vertical } from "./types";
+import type { Batch, Project, ProjectInput, Role, Vertical } from "./types";
 
 export type { Project, ProjectInput, Role, Vertical } from "./types";
 
@@ -127,6 +127,22 @@ export const missingFiles = (documents: number, photos: number) =>
   [documents ? null : "at least one document", photos ? null : "at least one photo"].filter(Boolean).join(" and ") || null;
 
 export const isCapacityBuilding = (name: string) => name === "Training & Capacity Building";
+/** Verticals whose projects are trainings, held in batches. */
+export const isTraining = (name: string) => /\b(?:training|capacity|pgdm)\b/i.test(name);
+
+export const batchParticipants = (batches: Batch[]) => batches.reduce((a, b) => a + Number(b.participants ?? 0), 0);
+/** What stops the batches being saved, or null. */
+export function batchProblem(batches: Batch[]) {
+  const wrong = batches.find((b) => b.from && b.to && b.to < b.from);
+  return wrong ? `${wrong.name || "A batch"} ends before it starts. Correct its dates.` : null;
+}
+/** The next row: the first takes over what the project already says, later ones the venue before. */
+export function nextBatch(p: Pick<ProjectInput, "batches" | "participants" | "start_date" | "end_date">): Batch {
+  const last = p.batches.at(-1);
+  let n = p.batches.length + 1;
+  while (p.batches.some((b) => b.name.trim().toLowerCase() === `batch ${n}`)) n++;
+  return last ? { name: `Batch ${n}`, from: null, to: null, venue: last.venue, participants: null } : { name: "Batch 1", from: p.start_date, to: p.end_date, venue: null, participants: p.participants };
+}
 
 export const progressNotApplicable = (p: Pick<Project, "physical_progress_not_applicable">, verticalName: string) =>
   isCapacityBuilding(verticalName) && p.physical_progress_not_applicable;

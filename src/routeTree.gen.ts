@@ -21,6 +21,7 @@ import { Route as AppMissingFilesRouteImport } from './routes/app.missing-files'
 import { Route as AppRecordsRouteImport } from './routes/app.records'
 import { Route as AppReportRouteImport } from './routes/app.report'
 import { Route as AppRoomRouteImport } from './routes/app.room'
+import { Route as AppTeamAnalysisRouteImport } from './routes/app.team-analysis'
 import { Route as AppTeamReportsRouteImport } from './routes/app.team-reports'
 import { Route as AppTeamsRouteImport } from './routes/app.teams'
 import { Route as AppVerticalRouteImport } from './routes/app.vertical'
@@ -106,6 +107,11 @@ const AppReportRoute = AppReportRouteImport.update({
 const AppRoomRoute = AppRoomRouteImport.update({
   id: '/room',
   path: '/room',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTeamAnalysisRoute = AppTeamAnalysisRouteImport.update({
+  id: '/team-analysis',
+  path: '/team-analysis',
   getParentRoute: () => AppRoute,
 } as any)
 const AppTeamReportsRoute = AppTeamReportsRouteImport.update({
@@ -252,6 +258,7 @@ export interface FileRoutesByFullPath {
   '/app/records': typeof AppRecordsRoute
   '/app/report': typeof AppReportRoute
   '/app/room': typeof AppRoomRoute
+  '/app/team-analysis': typeof AppTeamAnalysisRoute
   '/app/team-reports': typeof AppTeamReportsRoute
   '/app/teams': typeof AppTeamsRoute
   '/app/vertical': typeof AppVerticalRoute
@@ -292,6 +299,7 @@ export interface FileRoutesByTo {
   '/app/records': typeof AppRecordsRoute
   '/app/report': typeof AppReportRoute
   '/app/room': typeof AppRoomRoute
+  '/app/team-analysis': typeof AppTeamAnalysisRoute
   '/app/team-reports': typeof AppTeamReportsRoute
   '/app/teams': typeof AppTeamsRoute
   '/app/vertical': typeof AppVerticalRoute
@@ -333,6 +341,7 @@ export interface FileRoutesById {
   '/app/records': typeof AppRecordsRoute
   '/app/report': typeof AppReportRoute
   '/app/room': typeof AppRoomRoute
+  '/app/team-analysis': typeof AppTeamAnalysisRoute
   '/app/team-reports': typeof AppTeamReportsRoute
   '/app/teams': typeof AppTeamsRoute
   '/app/vertical': typeof AppVerticalRoute
@@ -375,6 +384,7 @@ export interface FileRouteTypes {
     | '/app/records'
     | '/app/report'
     | '/app/room'
+    | '/app/team-analysis'
     | '/app/team-reports'
     | '/app/teams'
     | '/app/vertical'
@@ -415,6 +425,7 @@ export interface FileRouteTypes {
     | '/app/records'
     | '/app/report'
     | '/app/room'
+    | '/app/team-analysis'
     | '/app/team-reports'
     | '/app/teams'
     | '/app/vertical'
@@ -455,6 +466,7 @@ export interface FileRouteTypes {
     | '/app/records'
     | '/app/report'
     | '/app/room'
+    | '/app/team-analysis'
     | '/app/team-reports'
     | '/app/teams'
     | '/app/vertical'
@@ -577,6 +589,13 @@ declare module '@tanstack/react-router' {
       path: '/room'
       fullPath: '/app/room'
       preLoaderRoute: typeof AppRoomRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/team-analysis': {
+      id: '/app/team-analysis'
+      path: '/team-analysis'
+      fullPath: '/app/team-analysis'
+      preLoaderRoute: typeof AppTeamAnalysisRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/team-reports': {
@@ -773,6 +792,7 @@ interface AppRouteChildren {
   AppRecordsRoute: typeof AppRecordsRoute
   AppReportRoute: typeof AppReportRoute
   AppRoomRoute: typeof AppRoomRoute
+  AppTeamAnalysisRoute: typeof AppTeamAnalysisRoute
   AppTeamReportsRoute: typeof AppTeamReportsRoute
   AppTeamsRoute: typeof AppTeamsRoute
   AppVerticalRoute: typeof AppVerticalRoute
@@ -807,6 +827,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppRecordsRoute: AppRecordsRoute,
   AppReportRoute: AppReportRoute,
   AppRoomRoute: AppRoomRoute,
+  AppTeamAnalysisRoute: AppTeamAnalysisRoute,
   AppTeamReportsRoute: AppTeamReportsRoute,
   AppTeamsRoute: AppTeamsRoute,
   AppVerticalRoute: AppVerticalRoute,

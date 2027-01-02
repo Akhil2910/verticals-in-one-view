@@ -33,7 +33,9 @@ export type Project = {
   expected_completion: string | null;
   issues: string | null;
   other_info: string | null;
+  /** With batches, always their sum; the server works it out. */
   participants: number | null;
+  batches: Batch[];
   /** Department or organisation the work is done for, e.g. "O/o CDMA". */
   client_name: string | null;
   partner_vendors: PartnerVendor[];
@@ -59,6 +61,9 @@ export type ProjectFile = {
   uploaded_by_name: string | null;
   created_at: string;
 };
+
+/** One run of a training. Participants stay empty until they are known. */
+export type Batch = { name: string; from: string | null; to: string | null; venue: string | null; participants: number | null };
 
 /** An outside firm on the project: who, for what, and the value of its work order (if known). */
 export type PartnerVendor = { name: string; scope: string | null; amount: number | null };

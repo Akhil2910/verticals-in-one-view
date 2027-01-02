@@ -166,7 +166,7 @@ export const exportPeriod = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-/** Every report of the caller's teams for a period, for the Excel files. */
+/** Every report of the caller's teams for a period, for the Excel files and the analysis. */
 export const getTeamPeriod = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => z.object(period).parse(d))
   .handler(async ({ data }) => {
@@ -177,6 +177,7 @@ export const getTeamPeriod = createServerFn({ method: "GET" })
     const [all, holidays] = await Promise.all([reportsOf(people.map((p) => p.id), data.from, data.to), holidaysIn(data.from, data.to)]);
     return { today: indiaNow().date, people, holidays, reports: all.filter((r) => r.day >= people.find((p) => p.id === r.user_id)!.since) };
   });
+export const teamPeriodQuery = (from: string, to: string) => queryOptions({ queryKey: ["work", "team-period", from, to], queryFn: () => getTeamPeriod({ data: { from, to } }) });
 
 // ---------- Team reports ----------
 

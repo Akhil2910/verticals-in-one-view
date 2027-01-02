@@ -4,7 +4,7 @@ import type { Project, Vertical } from "./types";
 
 let n = 0;
 const p = (o: Partial<Project>) =>
-  ({ id: String(++n), vertical_id: "a", name: `P${n}`, status: "Ongoing", start_date: null, end_date: null, expected_completion: null, total_cost: 0, amount_received: 0, expenditure: 0, participants: null, client_name: null, partner_vendors: [], physical_progress: 0, physical_progress_not_applicable: false, ...o }) as Project;
+  ({ id: String(++n), vertical_id: "a", name: `P${n}`, status: "Ongoing", start_date: null, end_date: null, expected_completion: null, total_cost: 0, amount_received: 0, expenditure: 0, participants: null, batches: [], client_name: null, partner_vendors: [], physical_progress: 0, physical_progress_not_applicable: false, ...o }) as Project;
 const verticals = [{ id: "a", name: "Alpha", created_at: "" }, { id: "b", name: "Beta", created_at: "" }] as Vertical[];
 
 describe("project views", () => {

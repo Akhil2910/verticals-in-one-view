@@ -6,7 +6,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { expenditureProblem, missingFiles, totalExpenditure, type Me } from "./data";
+import { batchParticipants, batchProblem, expenditureProblem, missingFiles, totalExpenditure, type Me } from "./data";
 import { PROJECT_ROLES, type Project, type Vertical } from "./types";
 
 // Loaded inside handlers so the server-only modules never reach the browser bundle.
@@ -37,6 +37,9 @@ const projectInput = z.object({
   issues: text,
   other_info: text,
   participants: z.number().int().min(0).nullable(),
+  batches: z
+    .array(z.object({ name: z.string().trim().min(1, "Every batch needs a name.").max(200), from: date, to: date, venue: z.string().trim().max(200).nullable().transform((s) => s || null), participants: z.number().int().min(0).max(1e6).nullable() }))
+    .max(200),
   client_name: z.string().trim().max(200).nullable().transform((s) => s || null),
   partner_vendors: z
     .array(z.object({ name: z.string().trim().min(1, "Every vendor needs a name.").max(200), scope: z.string().trim().max(500).nullable().transform((s) => s || null), amount: money.nullable() }))
@@ -51,11 +54,13 @@ const projectInput = z.object({
 
 /** Checks the money rules and turns validated input into columns. The total is always worked out here, never taken from the browser. */
 function projectRow(sql: ReturnType<typeof import("@/server/db.server").db>, v: z.infer<typeof projectInput>, me: { id: string; full_name: string | null; email: string }) {
-  const problem = expenditureProblem(v);
+  const problem = expenditureProblem(v) ?? batchProblem(v.batches);
   if (problem) throw new Error(problem);
   return {
     ...v,
     expenditure: totalExpenditure(v),
+    participants: v.batches.length ? batchParticipants(v.batches) : v.participants,
+    batches: sql.json(v.batches),
     partner_vendors: sql.json(v.partner_vendors),
     man_hours: sql.json(v.man_hours),
     other_expenses: sql.json(v.other_expenses),

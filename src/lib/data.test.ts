@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { byNewest, inCrores, inrCompact, inrExact, yetToReceive, progressNotApplicable } from "./data";
+import { batchParticipants, batchProblem, isTraining, nextBatch, byNewest, inCrores, inrCompact, inrExact, yetToReceive, progressNotApplicable } from "./data";
 
 describe("amount yet to be received", () => {
   it("is sanctioned minus received", () => {
@@ -60,5 +60,22 @@ describe("byNewest", () => {
     const p = (name: string, start_date: string | null) => ({ name, start_date });
     const list = [p("none", null), p("old", "2024-05-01"), p("b", "2026-11-02"), p("a", "2026-11-02"), p("mid", "2025-12-31")];
     expect(list.sort(byNewest).map((x) => x.name)).toEqual(["a", "b", "mid", "old", "none"]);
+  });
+});
+
+describe("training batches", () => {
+  const b = (o = {}) => ({ name: "Batch 1", from: "2027-01-04", to: "2027-01-08", venue: "NIUM", participants: 30, ...o });
+  it("are for training verticals", () => {
+    expect(["Training & Capacity Building", "PGDM", "Urban Informatics", "PDMC"].map(isTraining)).toEqual([true, true, false, false]);
+  });
+  it("add up their participants and refuse dates the wrong way round", () => {
+    expect(batchParticipants([b(), b({ participants: null }), b({ participants: 12 })])).toBe(42);
+    expect(batchProblem([b(), b({ to: null })])).toBeNull();
+    expect(batchProblem([b({ name: "Engineers", to: "2027-01-01" })])).toContain("Engineers");
+  });
+  it("start from what the project already says, then repeat the venue", () => {
+    const p = { start_date: "2026-05-01", end_date: "2026-05-05", participants: 51 };
+    expect(nextBatch({ ...p, batches: [] })).toEqual({ name: "Batch 1", from: "2026-05-01", to: "2026-05-05", venue: null, participants: 51 });
+    expect(nextBatch({ ...p, batches: [b({ name: "batch 2" })] })).toEqual({ name: "Batch 3", from: null, to: null, venue: "NIUM", participants: null });
   });
 });

@@ -171,3 +171,57 @@ export const editsTeam = (me: Person, t: Pick<Team, "lead_id" | "vertical_id">) 
 export const makesTeams = (role: Role | null) => role === "admin" || role === "vertical_head";
 
 export const showDays = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
+
+const indiaDate = (t: string) => new Date(t).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+const sameText = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
+
+/** What a lead reads from one person's reports in a period. Reports only say what was done, so this counts days, never quality. */
+export function analyse(from: string, to: string, today: string, since: string | null, reports: DayReport[], holidays: Holiday[]) {
+  const own = reports.filter((r) => r.day >= from && r.day <= to).sort((a, b) => a.day.localeCompare(b.day));
+  const totals = periodTotals(from, to, today, since, own, holidays);
+  const worked = own.filter((r) => r.kind !== "Leave");
+  const projects = new Map<string, { name: string; days: number; lines: { day: string; work: string }[] }>();
+  const seen = new Set<string>();
+  let lines = 0;
+  let repeated = 0;
+  for (const r of worked) {
+    const onDay = new Set<string>();
+    for (const e of r.entries) {
+      const key = e.project_id ?? e.project_name ?? "";
+      const p = projects.get(key) ?? { name: e.project_name ?? OTHER_WORK, days: 0, lines: [] };
+      projects.set(key, p);
+      if (!onDay.has(key)) p.days++;
+      onDay.add(key);
+      p.lines.push({ day: r.day, work: e.work });
+      lines++;
+      if (seen.has(`${key} ${sameText(e.work)}`)) repeated++;
+    }
+    // Only after the whole day, so the same words twice on one day don't count.
+    for (const e of r.entries) seen.add(`${e.project_id ?? e.project_name ?? ""} ${sameText(e.work)}`);
+  }
+  const weeks = new Map<string, { from: string; filed: number; due: number }>();
+  for (const d of daysOf(from, to)) {
+    const state = dayState(d, today, since, own.find((r) => r.day === d), holidays);
+    const sunday = addDays(d, -weekday(d));
+    const w = weeks.get(sunday) ?? { from: sunday < from ? from : sunday, filed: 0, due: 0 };
+    weeks.set(sunday, w);
+    if (state === "filled") w.filed++;
+    if (state === "filled" || state === "missing") w.due++;
+  }
+  return {
+    worked: totals.worked,
+    leave: totals.leave,
+    missing: totals.missing,
+    /** Working days that are over, without leave. */
+    due: totals.worked + totals.missing,
+    /** Reports first written two or more days after the day itself. */
+    late: worked.filter((r) => indiaDate(r.created_at) > addDays(r.day, 1)).length,
+    lines,
+    repeated,
+    kinds: DAY_KINDS.filter((k) => k !== "Leave").map((kind) => ({ kind, days: worked.filter((r) => r.kind === kind).length })).filter((k) => k.days),
+    projects: [...projects.values()].sort((a, b) => b.days - a.days || a.name.localeCompare(b.name)),
+    weeks: [...weeks.values()].filter((w) => w.due),
+    help: own.filter((r) => r.problem).map((r) => ({ day: r.day, text: r.problem! })).reverse(),
+  };
+}
+export type Analysis = ReturnType<typeof analyse>;

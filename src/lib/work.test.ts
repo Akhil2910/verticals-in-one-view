@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changeUsual, closedFor, closingProblem, dayAccess, dayState, draftProblem, editsTeam, exportProblem, findProjects, lastPeriod, mergeDetails, monthState, officePeriods, periodFor, periodOn, periodProblem, periodTotals, optionalOn, seesTeam, type Closing, type DayDraft, type Holiday } from "./work";
+import { analyse, changeUsual, closedFor, closingProblem, dayAccess, dayState, draftProblem, editsTeam, exportProblem, findProjects, lastPeriod, mergeDetails, monthState, officePeriods, periodFor, periodOn, periodProblem, periodTotals, optionalOn, seesTeam, type Closing, type DayDraft, type DayReport, type Holiday } from "./work";
 
 const holidays: Holiday[] = [
   { id: "1", day: "2027-01-14", name: "Bhogi", optional: false },
@@ -133,5 +133,28 @@ describe("who sees a team", () => {
     expect(seesTeam({ id: "x", role: "vertical_head", vertical_id: null }, { lead_id: "lead", vertical_id: null })).toBe(false);
     expect(seesTeam({ id: "x", role: "official", vertical_id: null }, team)).toBe(true);
     expect(editsTeam({ id: "x", role: "official", vertical_id: null }, team)).toBe(false);
+  });
+});
+
+describe("analysis of one person's reports", () => {
+  const line = (project: string | null, work: string) => ({ project_id: project, project_name: project && `Project ${project}`, work });
+  const rep = (day: string, entries: ReturnType<typeof line>[], o: Partial<DayReport> = {}): DayReport => ({ id: day, user_id: "u", day, kind: "Office", problem: null, created_at: `${day}T12:00:00Z`, updated_at: "", entries, corrected: null, ...o });
+  // Mon 4 to Fri 15 Jan 2027; the 9th is a second Saturday, the 10th a Sunday, the 14th Bhogi.
+  const reports = [
+    rep("2027-01-04", [line("a", "Drafted the plan"), line("a", "Site photos"), line(null, "Filing")]),
+    rep("2027-01-05", [line("a", "drafted  the plan")], { created_at: "2027-01-07T05:00:00Z" }),
+    rep("2027-01-06", [line("b", "Survey")], { kind: "Field visit", problem: "Need a vehicle", created_at: "2027-01-07T05:00:00Z" }),
+    rep("2027-01-07", [], { kind: "Leave" }),
+  ];
+  const a = analyse("2027-01-04", "2027-01-15", "2027-01-13", "2027-01-01", reports, holidays);
+  it("counts days filed, missed and on leave", () => {
+    // Missed: 8, 11 and 12. Today and later are not due yet.
+    expect(a).toMatchObject({ worked: 3, leave: 1, missing: 3, due: 6 });
+    expect(a.weeks).toEqual([{ from: "2027-01-04", filed: 3, due: 4 }, { from: "2027-01-10", filed: 0, due: 2 }]);
+  });
+  it("counts a project once a day, and finds repeated words and late reports", () => {
+    expect(a.projects.map((p) => [p.name, p.days, p.lines.length])).toEqual([["Project a", 2, 3], ["Other office work", 1, 1], ["Project b", 1, 1]]);
+    expect(a).toMatchObject({ lines: 5, repeated: 1, late: 1, help: [{ day: "2027-01-06", text: "Need a vehicle" }] });
+    expect(a.kinds).toEqual([{ kind: "Office", days: 2 }, { kind: "Field visit", days: 1 }]);
   });
 });

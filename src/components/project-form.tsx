@@ -5,8 +5,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { expenditureProblem, totalExpenditure, fmtDate, inrExact, totalHours, yetToReceive, isCapacityBuilding, type ProjectInput, type Vertical } from "@/lib/data";
-import type { ManHours, OtherExpense, PartnerVendor } from "@/lib/types";
+import { batchParticipants, batchProblem, isTraining, nextBatch, expenditureProblem, totalExpenditure, fmtDate, inrExact, totalHours, yetToReceive, isCapacityBuilding, type ProjectInput, type Vertical } from "@/lib/data";
+import type { Batch, ManHours, OtherExpense, PartnerVendor } from "@/lib/types";
 import { PeoplePicker } from "./people-picker";
 import { STATUSES } from "./projects";
 
@@ -33,6 +33,7 @@ const empty: ProjectInput = {
   issues: "",
   other_info: "",
   participants: null,
+  batches: [],
   client_name: null,
   partner_vendors: [],
   man_hours: [],
@@ -67,6 +68,7 @@ export function ProjectForm({
   const last = STEPS.length - 1;
   const set = <K extends keyof ProjectInput>(k: K, v: ProjectInput[K]) => setF((s) => ({ ...s, [k]: v }));
   const isCapacity = isCapacityBuilding(verticals.find((v) => v.id === f.vertical_id)?.name ?? "");
+  const training = isTraining(verticals.find((v) => v.id === f.vertical_id)?.name ?? "") || f.batches.length > 0;
   const notApplicable = isCapacity && f.physical_progress_not_applicable;
   const txt = (k: keyof ProjectInput) => ({ value: (f[k] as string) ?? "", onChange: (e: { target: { value: string } }) => set(k, e.target.value as never) });
   const date = (k: keyof ProjectInput) => ({ type: "date", value: (f[k] as string) ?? "", onChange: (e: { target: { value: string } }) => set(k, (e.target.value || null) as never) });
@@ -83,6 +85,8 @@ export function ProjectForm({
   };
   const goTo = (i: number) => {
     if (i > step && !stepValid()) return;
+    const wrongBatch = i > 0 && batchProblem(f.batches);
+    if (wrongBatch) return void toast.error(wrongBatch);
     // Never past the money step while the expenses exceed the project cost.
     if (i > MONEY_STEP && overspent) {
       toast.error(overspent);
@@ -108,6 +112,7 @@ export function ProjectForm({
 
       <div ref={stepRef}>
         {step === 0 && (
+          <div className="space-y-6">
           <Section title="Basic details" hint="What the project is, which vertical it belongs to, and who runs it.">
             <Field label="1. Name of the Project / Programme *" full><Input required maxLength={300} {...txt("name")} /></Field>
             <Field label="2. Vertical *">
@@ -116,7 +121,7 @@ export function ProjectForm({
                 {verticals.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
               </select>
             </Field>
-            {isCapacity && (
+            {training && !f.batches.length && (
               <Field label="Number of participants">
                 <Input type="number" min={0} step="1" value={f.participants == null ? "" : String(f.participants)} onChange={(e) => set("participants", e.target.value === "" ? null : Math.max(0, Math.floor(Number(e.target.value))))} />
               </Field>
@@ -128,6 +133,12 @@ export function ProjectForm({
             </Field>
             <Field label="3b. Team Members" full><PeoplePicker value={f.team_members} onChange={(v) => set("team_members", v)} /></Field>
           </Section>
+          {training && (
+            <Section title="Training batches" hint="When one project has several batches, add each here. The participants are added up for you.">
+              <div className="sm:col-span-2"><BatchList rows={f.batches} onChange={(v) => set("batches", v)} onAdd={() => set("batches", [...f.batches, nextBatch(f)])} /></div>
+            </Section>
+          )}
+          </div>
         )}
 
         {step === 1 && (
@@ -243,6 +254,7 @@ function Review({ f, vertical, notApplicable, onEdit }: { f: ProjectInput; verti
     ["Project / Programme", f.name || "—", 0],
     ["Vertical", vertical, 0],
     ["Project Head", f.project_head || "—", 0],
+    ...(f.batches.length ? [["Training batches", `${f.batches.length}, with ${batchParticipants(f.batches).toLocaleString("en-IN")} participants`, 0] as [string, string, number]] : []),
     ["Status", f.status, 1],
     ["Physical work completed", notApplicable ? "Not applicable" : `${f.physical_progress}%`, 1],
     ["Period", `${fmtDate(f.start_date)} → ${fmtDate(f.end_date)}`, 1],
@@ -292,6 +304,30 @@ function Field({ label, children, full }: { label: string; children: React.React
     <div className={`space-y-2 ${full ? "sm:col-span-2" : ""}`}>
       <Label className="text-xs font-semibold text-muted-foreground">{label}</Label>
       {children}
+    </div>
+  );
+}
+
+/** Editable batches of a training: name (required), dates, venue, participants. */
+function BatchList({ rows, onChange, onAdd }: { rows: Batch[]; onChange: (v: Batch[]) => void; onAdd: () => void }) {
+  const update = (i: number, patch: Partial<Batch>) => onChange(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const cap = (text: string, control: React.ReactNode, cls = "") => <label className={`block space-y-1 ${cls}`}><span className="text-[11px] font-medium text-muted-foreground">{text}</span>{control}</label>;
+  return (
+    <div className="space-y-3">
+      {rows.map((r, i) => (
+        <fieldset key={i} aria-label={`Batch ${i + 1}`} className="grid grid-cols-2 gap-3 rounded-lg border bg-muted/20 p-3 sm:grid-cols-4">
+          {cap("Batch name *", <Input required maxLength={200} aria-label={`Batch ${i + 1} name`} placeholder="e.g. Batch 1, Municipal Commissioners" value={r.name} onChange={(e) => update(i, { name: e.target.value })} />, "col-span-2")}
+          {cap("Venue", <Input maxLength={200} aria-label={`Batch ${i + 1} venue`} placeholder="e.g. NIUM, Hyderabad" value={r.venue ?? ""} onChange={(e) => update(i, { venue: e.target.value || null })} />, "col-span-2")}
+          {cap("From", <Input type="date" aria-label={`Batch ${i + 1} from`} value={r.from ?? ""} onChange={(e) => update(i, { from: e.target.value || null })} />)}
+          {cap("To", <Input type="date" aria-label={`Batch ${i + 1} to`} min={r.from ?? undefined} value={r.to ?? ""} onChange={(e) => update(i, { to: e.target.value || null })} />)}
+          {cap("Participants", <Input type="number" min={0} step="1" aria-label={`Batch ${i + 1} participants`} value={r.participants ?? ""} onChange={(e) => update(i, { participants: e.target.value === "" ? null : Math.max(0, Math.floor(Number(e.target.value))) })} />)}
+          <Button type="button" variant="ghost" size="sm" onClick={() => onChange(rows.filter((_, j) => j !== i))} aria-label={`Remove batch ${i + 1}`} className="self-end justify-self-end text-muted-foreground hover:bg-destructive/10 hover:text-destructive"><Trash2 className="h-4 w-4" />Remove</Button>
+        </fieldset>
+      ))}
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="button" variant="outline" size="sm" onClick={onAdd}><Plus className="h-4 w-4" />Add batch</Button>
+        {rows.length > 0 && <span className="text-xs text-muted-foreground">{rows.length} {rows.length === 1 ? "batch" : "batches"}, {batchParticipants(rows).toLocaleString("en-IN")} participants in all</span>}
+      </div>
     </div>
   );
 }
