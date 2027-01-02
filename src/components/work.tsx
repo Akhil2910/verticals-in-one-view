@@ -44,7 +44,7 @@ export function MonthCalendar({ month, onMonth, today, since, reports, holidays,
         <Button type="button" variant="ghost" size="icon" aria-label="Next month" onClick={() => onMonth(addMonths(month, 1))}><ChevronRight className="h-4 w-4" /></Button>
       </div>
       <div className="grid grid-cols-7 gap-1 text-center text-xs">
-        {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => <span key={d} className="pb-1 text-[11px] font-medium text-muted-foreground">{d}</span>)}
+        {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => <span key={d} className="pb-1 text-[0.6875rem] font-medium text-muted-foreground">{d}</span>)}
         {Array.from({ length: lead }, (_, i) => <span key={i} />)}
         {days.map((d) => {
           const state = dayState(d, today, since, reports.find((r) => r.day === d), holidays);

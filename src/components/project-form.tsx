@@ -311,7 +311,7 @@ function Field({ label, children, full }: { label: string; children: React.React
 /** Editable batches of a training: name (required), dates, venue, participants. */
 function BatchList({ rows, onChange, onAdd }: { rows: Batch[]; onChange: (v: Batch[]) => void; onAdd: () => void }) {
   const update = (i: number, patch: Partial<Batch>) => onChange(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
-  const cap = (text: string, control: React.ReactNode, cls = "") => <label className={`block space-y-1 ${cls}`}><span className="text-[11px] font-medium text-muted-foreground">{text}</span>{control}</label>;
+  const cap = (text: string, control: React.ReactNode, cls = "") => <label className={`block space-y-1 ${cls}`}><span className="text-[0.6875rem] font-medium text-muted-foreground">{text}</span>{control}</label>;
   return (
     <div className="space-y-3">
       {rows.map((r, i) => (

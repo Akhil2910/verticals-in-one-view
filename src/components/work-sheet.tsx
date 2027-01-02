@@ -8,7 +8,7 @@ export const bar = "border border-primary/30 bg-primary/5 px-3 py-1.5 text-left 
 export const th = "border border-primary/30 bg-muted/40 px-3 py-1.5 text-left text-xs font-semibold";
 export const td = "border border-primary/30 px-3 py-2 align-top";
 /** The paper itself: a page on screen, the whole sheet in print. */
-export const paper = "mx-auto max-w-[210mm] space-y-6 bg-white px-4 py-6 text-[13px] text-foreground shadow-md ring-1 ring-border sm:px-[14mm] sm:py-[12mm] print:max-w-none print:p-0 print:shadow-none print:ring-0";
+export const paper = "mx-auto max-w-[210mm] space-y-6 bg-white px-4 py-6 text-[0.8125rem] text-foreground shadow-md ring-1 ring-border sm:px-[14mm] sm:py-[12mm] print:max-w-none print:p-0 print:shadow-none print:ring-0";
 /** Text for the margin of a printed page, as a CSS string. */
 const css = (t: string) => `"${t.replace(/[\\"<\n\r]/g, " ")}"`;
 
