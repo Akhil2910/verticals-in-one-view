@@ -101,7 +101,7 @@ function Board() {
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="text-left text-[11px] uppercase tracking-wide text-muted-foreground"><tr className="border-b">{["Name", "Unit", "State", "Outputs this month", "Quarterly target", `Scopus ${year}`, "Last updated"].map((h) => <th key={h} className="px-4 py-2.5 font-semibold">{h}</th>)}</tr></thead>
+            <thead className="text-left text-[0.6875rem] uppercase tracking-wide text-muted-foreground"><tr className="border-b">{["Name", "Unit", "State", "Outputs this month", "Quarterly target", `Scopus ${year}`, "Last updated"].map((h) => <th key={h} className="px-4 py-2.5 font-semibold">{h}</th>)}</tr></thead>
             <tbody>
               {!rows.length && <tr><td colSpan={7} className="px-4 py-10 text-center text-muted-foreground">{isPending ? "Loading…" : all.length ? "Nobody here for this choice." : me.role === "admin" ? "No Research Associates yet. Add them under RA tracker settings." : "No Research Associates to show yet."}</td></tr>}
               {rows.map((r) => (

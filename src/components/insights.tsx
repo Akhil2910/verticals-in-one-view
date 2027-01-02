@@ -152,7 +152,7 @@ function RankedList({ rows, empty }: { rows: { key: string; label: string; sub: 
           <Drill view={r.view} on={r.value > 0} className="px-2 py-1.5 active:scale-[0.99]">
             <div className="flex items-baseline gap-2 text-sm">
               <span className="min-w-0 truncate font-medium" title={r.label}>{r.label}</span>
-              <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">{r.sub}</span>
+              <span className="ml-auto shrink-0 text-[0.6875rem] text-muted-foreground">{r.sub}</span>
               <span className="min-w-6 shrink-0 text-right font-semibold tabular-nums">{r.display}</span>
             </div>
             <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-muted"><div className="grow-x h-full rounded-full bg-brand" style={{ width: r.value ? `${Math.max(3, (r.value / max) * 100)}%` : 0 }} /></div>
@@ -178,7 +178,7 @@ export function ClientsPanel({ projects, base = {}, n = 6 }: { projects: Project
   return (
     <>
       <RankedList rows={rows} empty="No client recorded yet. Add it under Client / Department when editing a project." />
-      {missing > 0 && rows.length > 0 && <p className="mt-3 text-[11px] text-muted-foreground">{missing} project{missing === 1 ? " has" : "s have"} no client recorded.</p>}
+      {missing > 0 && rows.length > 0 && <p className="mt-3 text-[0.6875rem] text-muted-foreground">{missing} project{missing === 1 ? " has" : "s have"} no client recorded.</p>}
     </>
   );
 }
@@ -227,7 +227,7 @@ export function PendingPanel({ projects, verticals, base = {}, n = 5 }: { projec
                 <span className="line-clamp-2 min-w-0 flex-1 font-medium">{p.name}</span>
                 <span className="shrink-0 font-semibold tabular-nums" title={inr(yetToReceive(p))}>{inrCompact(yetToReceive(p))}</span>
               </div>
-              <div className="text-[11px] text-muted-foreground">{verticals.find((v) => v.id === p.vertical_id)?.name ?? "—"} · {p.status}</div>
+              <div className="text-[0.6875rem] text-muted-foreground">{verticals.find((v) => v.id === p.vertical_id)?.name ?? "—"} · {p.status}</div>
             </Link>
           </li>
         ))}

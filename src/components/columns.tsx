@@ -40,7 +40,7 @@ export function Columns({ items, height = "h-48", label, note }: { items: Column
                   )}
                 </div>
                 <div className="px-0.5 pt-1.5 text-center text-xs font-medium leading-tight">{i.label}</div>
-                {i.sub && <div className="px-0.5 text-center text-[11px] leading-tight text-muted-foreground">{i.sub}</div>}
+                {i.sub && <div className="px-0.5 text-center text-[0.6875rem] leading-tight text-muted-foreground">{i.sub}</div>}
               </Drill>
             </li>
           ))}

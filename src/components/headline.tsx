@@ -56,13 +56,13 @@ export function Headline({ projects, verticals, base = {} }: { projects: Project
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-4">
-        <Tile icon={FolderKanban} tone="bg-ongoing/10 text-ongoing" label="Projects" value={<CountUp value={t.count} />} view={base} on={t.count > 0} side={<Ring value={pct(t.completed, t.count)} color="var(--completed)" size={60}><span className="text-[13px]">{pct(t.completed, t.count)}%</span></Ring>}>
+        <Tile icon={FolderKanban} tone="bg-ongoing/10 text-ongoing" label="Projects" value={<CountUp value={t.count} />} view={base} on={t.count > 0} side={<Ring value={pct(t.completed, t.count)} color="var(--completed)" size={60}><span className="text-[0.8125rem]">{pct(t.completed, t.count)}%</span></Ring>}>
           <div className="grid grid-cols-2 gap-3">
             <Part dot="bg-ongoing" label="Ongoing" value={String(t.ongoing)} view={{ ...base, status: "Ongoing" }} on={t.ongoing > 0} />
             <Part dot="bg-completed" label="Completed" value={String(t.completed)} view={{ ...base, status: "Completed" }} on={t.completed > 0} />
           </div>
         </Tile>
-        <Tile icon={IndianRupee} tone="bg-received/10 text-received" label="Total cost" title={`${inr(t.cost)}: see the projects`} value={<CountUp value={t.cost} format={inrCompact} />} view={{ ...base, show: "costed" }} on={t.cost > 0} side={<Ring value={received} color="var(--received)" track="var(--due)" size={60}><span className="text-[13px]">{received}%</span></Ring>}>
+        <Tile icon={IndianRupee} tone="bg-received/10 text-received" label="Total cost" title={`${inr(t.cost)}: see the projects`} value={<CountUp value={t.cost} format={inrCompact} />} view={{ ...base, show: "costed" }} on={t.cost > 0} side={<Ring value={received} color="var(--received)" track="var(--due)" size={60}><span className="text-[0.8125rem]">{received}%</span></Ring>}>
           <div className="grid grid-cols-2 gap-3">
             <Part dot="bg-received" label="Received" value={inrCompact(t.received)} view={{ ...base, show: "received" }} on={t.received > 0} />
             <Part dot="bg-due" label="Yet to receive" value={inrCompact(t.pending)} view={{ ...base, show: "due" }} on={t.pending > 0} />

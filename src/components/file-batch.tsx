@@ -84,7 +84,7 @@ export function FileBatch({ what, maxMb, namePlaceholder, upload, onDone, onBusy
               const name = (
                 <div className={`min-w-0 space-y-1 ${pictures ? "p-2" : "flex-1 basis-48"}`}>
                   <Input required pattern=".*\S.*" title="Give it a name" maxLength={200} value={p.title} disabled={busy} onChange={(e) => patch(p.id, { title: e.target.value, own: true })} placeholder={namePlaceholder} aria-label={`Name of ${p.file.name}`} className={pictures ? "h-8 text-xs" : "h-9"} />
-                  <p className="truncate text-[11px] text-muted-foreground" title={p.file.name}>{fileSize(p.file.size)} · {p.file.name}</p>
+                  <p className="truncate text-[0.6875rem] text-muted-foreground" title={p.file.name}>{fileSize(p.file.size)} · {p.file.name}</p>
                   {p.problem && <p className="text-xs text-destructive">{p.problem}</p>}
                 </div>
               );

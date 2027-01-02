@@ -76,10 +76,10 @@ export function Donut({ slices, center, centerLabel, format = (n) => n.toLocaleS
         </svg>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-12 text-center">
           <span className="font-serif text-2xl font-semibold leading-none tabular-nums">{active ? format(active.value) : center}</span>
-          <span className="mt-1 line-clamp-2 text-[11px] leading-tight text-muted-foreground">{active ? `${share(active.value)} · ${active.label}` : centerLabel}</span>
+          <span className="mt-1 line-clamp-2 text-[0.6875rem] leading-tight text-muted-foreground">{active ? `${share(active.value)} · ${active.label}` : centerLabel}</span>
         </div>
       </div>
-      <ul className="min-w-48 flex-1 space-y-1 text-[13px]">
+      <ul className="min-w-48 flex-1 space-y-1 text-[0.8125rem]">
         {shown.map((s) => (
           <li key={s.key}>
             <button type="button" onClick={() => onSelect(s.key)} onMouseEnter={() => setOn(s.key)} onFocus={() => setOn(s.key)} onBlur={() => setOn(null)} className={`flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition duration-200 active:scale-[0.98] ${on === s.key ? "bg-accent" : ""} ${on && on !== s.key ? "opacity-50" : ""}`}>

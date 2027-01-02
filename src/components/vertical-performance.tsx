@@ -36,7 +36,7 @@ export function VerticalPerformance({ projects, verticals, styleFrom, base = {} 
                 <Drill view={{ ...base, v: v.id }} hover="hover:bg-accent" className="relative z-10 -mx-1.5 px-1.5 py-0.5">
                   <span className="font-serif text-4xl font-semibold leading-none tabular-nums">{t.count}</span><span className="ml-1.5 text-xs text-muted-foreground">project{t.count === 1 ? "" : "s"}</span>
                 </Drill>
-                {t.cost > 0 && <span className="flex flex-col items-center gap-1 text-[11px] text-muted-foreground"><Ring value={pct(t.received, t.cost)} color="var(--received)" track="var(--due)" size={56} width={10}><span className="text-foreground">{pct(t.received, t.cost)}%</span></Ring>received</span>}
+                {t.cost > 0 && <span className="flex flex-col items-center gap-1 text-[0.6875rem] text-muted-foreground"><Ring value={pct(t.received, t.cost)} color="var(--received)" track="var(--due)" size={56} width={10}><span className="text-foreground">{pct(t.received, t.cost)}%</span></Ring>received</span>}
               </div>
               <div className="mt-auto pt-4">
                 <div className="flex h-2 gap-0.5 overflow-hidden rounded-full">

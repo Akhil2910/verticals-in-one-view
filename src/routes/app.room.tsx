@@ -72,7 +72,7 @@ function Room() {
         <div className="w-[4.5rem] shrink-0 border-r bg-muted/30">
           <div className="hidden h-12 border-b md:block" />
           <div className="relative" style={{ height: STARTS.length * SLOT_PX }}>
-            {STARTS.filter((s) => s % 60 === 0).map((s) => <span key={s} className="absolute right-2 pt-0.5 text-[11px] tabular-nums text-muted-foreground" style={{ top: ((s - OPENS) / STEP) * SLOT_PX }}>{fmtMin(s)}</span>)}
+            {STARTS.filter((s) => s % 60 === 0).map((s) => <span key={s} className="absolute right-2 pt-0.5 text-[0.6875rem] tabular-nums text-muted-foreground" style={{ top: ((s - OPENS) / STEP) * SLOT_PX }}>{fmtMin(s)}</span>)}
           </div>
         </div>
         {week.map((d) => {

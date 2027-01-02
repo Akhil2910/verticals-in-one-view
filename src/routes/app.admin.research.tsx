@@ -51,7 +51,7 @@ function Settings() {
           )}
           <div className={`${card} overflow-x-auto`}>
             <table className="w-full text-sm">
-              <thead className="text-left text-[11px] uppercase tracking-wide text-muted-foreground"><tr className="border-b">{["Name", "Unit", "Reporting Officer", "Joined", "Login", ""].map((h) => <th key={h} className="px-4 py-2.5 font-semibold">{h}</th>)}</tr></thead>
+              <thead className="text-left text-[0.6875rem] uppercase tracking-wide text-muted-foreground"><tr className="border-b">{["Name", "Unit", "Reporting Officer", "Joined", "Login", ""].map((h) => <th key={h} className="px-4 py-2.5 font-semibold">{h}</th>)}</tr></thead>
               <tbody>
                 {!data.people.length && <tr><td colSpan={6}><Empty>No Research Associates yet.</Empty></td></tr>}
                 {data.people.map((p) => (

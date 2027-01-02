@@ -78,7 +78,7 @@ export function OutputView({ o, record }: { o: RaOutput; record: RaRecord }) {
       <article className={card}>
         {outputSections(o).map((s) => (
           <section key={s.title} className="border-b last:border-b-0">
-            <h3 className="bg-muted/20 px-5 pt-3 text-[11px] font-semibold uppercase tracking-[0.15em] text-brand">{s.title === "Your part" ? `Part played by ${o.person_name}` : s.title}</h3>
+            <h3 className="bg-muted/20 px-5 pt-3 text-[0.6875rem] font-semibold uppercase tracking-[0.15em] text-brand">{s.title === "Your part" ? `Part played by ${o.person_name}` : s.title}</h3>
             <dl className="divide-y px-5">
               {s.fields.map((x) => <Row key={x.key} k={x.kind === "tick" ? "Declaration" : x.label.replace(/^Your (.)/, (_, c: string) => c.toUpperCase())}>{value(x)}</Row>)}
               {s.title === "Your part" && <Row k="Other authors">{o.authors.length ? o.authors.map((a) => `${a.name}, ${a.organisation}`).join("\n") : "None"}</Row>}
@@ -90,7 +90,7 @@ export function OutputView({ o, record }: { o: RaOutput; record: RaRecord }) {
         ))}
         {OUTPUT_TYPES[o.type].marked && (
           <section>
-            <h3 className="bg-muted/20 px-5 pt-3 text-[11px] font-semibold uppercase tracking-[0.15em] text-brand">Self-marks</h3>
+            <h3 className="bg-muted/20 px-5 pt-3 text-[0.6875rem] font-semibold uppercase tracking-[0.15em] text-brand">Self-marks</h3>
             <dl className="divide-y px-5">
               {MARK_KEYS.map((k) => (
                 <Row key={k} k={`${MARKS[k].label} (${MARKS[k].max})`}>

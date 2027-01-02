@@ -26,8 +26,8 @@ const Block = ({ title, hint, children }: { title: string; hint?: string; childr
 );
 const Table = ({ head, children }: { head: string[]; children: React.ReactNode }) => (
   <div className="overflow-x-auto print:overflow-visible">
-    <table className="w-full text-sm print:text-[11px]">
-      <thead className="text-left text-[11px] print:text-[9px] uppercase tracking-wide text-muted-foreground"><tr className="border-b">{head.map((h) => <th key={h} className="px-4 py-2 font-semibold print:px-1.5">{h}</th>)}</tr></thead>
+    <table className="w-full text-sm print:text-[0.6875rem]">
+      <thead className="text-left text-[0.6875rem] print:text-[0.5625rem] uppercase tracking-wide text-muted-foreground"><tr className="border-b">{head.map((h) => <th key={h} className="px-4 py-2 font-semibold print:px-1.5">{h}</th>)}</tr></thead>
       <tbody className="[&>tr]:border-b [&>tr:last-child]:border-b-0 [&_td]:px-4 [&_td]:py-2.5 [&_td]:align-top print:[&_td]:min-w-0 print:[&_td]:px-1.5 [&>tr]:break-inside-avoid">{children}</tbody>
     </table>
   </div>

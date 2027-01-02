@@ -178,3 +178,10 @@ select:enabled:hover, input:enabled:hover, textarea:enabled:hover { border-color
   /* Keep status colours and bars on paper (browsers drop backgrounds by default). */
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* A+ and A++ (src/components/text-size.tsx). Sizes in the app are in rem, so this scales text,
+   spacing and the menu together. Print always uses the normal size. */
+@media screen {
+  html[data-text="2"] { font-size: 112.5%; }
+  html[data-text="3"] { font-size: 125%; }
+}

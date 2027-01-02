@@ -27,7 +27,7 @@ export function PageHeader({ eyebrow, title, description, children }: { eyebrow?
   return (
     <div className="flex flex-wrap items-end justify-between gap-4 border-b pb-5">
       <div className="min-w-0">
-        {eyebrow && <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand">{eyebrow}</div>}
+        {eyebrow && <div className="text-[0.6875rem] font-semibold uppercase tracking-[0.2em] text-brand">{eyebrow}</div>}
         <h1 className="mt-1 text-3xl font-bold leading-tight">{title}</h1>
         {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
       </div>
@@ -155,7 +155,7 @@ export function ProjectsTable({
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <thead className="text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+          <thead className="text-left text-[0.6875rem] uppercase tracking-wide text-muted-foreground">
             <tr className="border-b">
               {head("name", "Project / Programme")}
               {showVertical && head("vertical", "Vertical")}
@@ -252,7 +252,7 @@ export function ProjectDetail({ p, verticalName, heading }: { p: Project; vertic
       {heading && <header className="border-b bg-muted/40 px-5 py-3">{heading}</header>}
       {groups.map(([title, rows]) => (
         <section key={title} className="border-b last:border-b-0">
-          <h3 className="bg-muted/20 px-5 pt-3 text-[11px] font-semibold uppercase tracking-[0.15em] text-brand">{title}</h3>
+          <h3 className="bg-muted/20 px-5 pt-3 text-[0.6875rem] font-semibold uppercase tracking-[0.15em] text-brand">{title}</h3>
           <dl className="divide-y px-5">
             {rows.map(([k, v], i) => (
               <div key={i} className="grid gap-1 py-2.5 text-sm sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-4">
