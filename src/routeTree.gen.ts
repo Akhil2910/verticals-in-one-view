@@ -14,6 +14,7 @@ import { Route as AppRouteImport } from './routes/app'
 import { Route as LiveRouteImport } from './routes/live'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as AppAccountRouteImport } from './routes/app.account'
+import { Route as AppCombineRouteImport } from './routes/app.combine'
 import { Route as AppDashboardRouteImport } from './routes/app.dashboard'
 import { Route as AppDayRouteImport } from './routes/app.day'
 import { Route as AppHrReportsRouteImport } from './routes/app.hr-reports'
@@ -72,6 +73,11 @@ const SetupRoute = SetupRouteImport.update({
 const AppAccountRoute = AppAccountRouteImport.update({
   id: '/account',
   path: '/account',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCombineRoute = AppCombineRouteImport.update({
+  id: '/combine',
+  path: '/combine',
   getParentRoute: () => AppRoute,
 } as any)
 const AppDashboardRoute = AppDashboardRouteImport.update({
@@ -251,6 +257,7 @@ export interface FileRoutesByFullPath {
   '/live': typeof LiveRoute
   '/setup': typeof SetupRoute
   '/app/account': typeof AppAccountRoute
+  '/app/combine': typeof AppCombineRoute
   '/app/dashboard': typeof AppDashboardRoute
   '/app/day': typeof AppDayRoute
   '/app/hr-reports': typeof AppHrReportsRoute
@@ -292,6 +299,7 @@ export interface FileRoutesByTo {
   '/live': typeof LiveRoute
   '/setup': typeof SetupRoute
   '/app/account': typeof AppAccountRoute
+  '/app/combine': typeof AppCombineRoute
   '/app/dashboard': typeof AppDashboardRoute
   '/app/day': typeof AppDayRoute
   '/app/hr-reports': typeof AppHrReportsRoute
@@ -334,6 +342,7 @@ export interface FileRoutesById {
   '/live': typeof LiveRoute
   '/setup': typeof SetupRoute
   '/app/account': typeof AppAccountRoute
+  '/app/combine': typeof AppCombineRoute
   '/app/dashboard': typeof AppDashboardRoute
   '/app/day': typeof AppDayRoute
   '/app/hr-reports': typeof AppHrReportsRoute
@@ -377,6 +386,7 @@ export interface FileRouteTypes {
     | '/live'
     | '/setup'
     | '/app/account'
+    | '/app/combine'
     | '/app/dashboard'
     | '/app/day'
     | '/app/hr-reports'
@@ -418,6 +428,7 @@ export interface FileRouteTypes {
     | '/live'
     | '/setup'
     | '/app/account'
+    | '/app/combine'
     | '/app/dashboard'
     | '/app/day'
     | '/app/hr-reports'
@@ -459,6 +470,7 @@ export interface FileRouteTypes {
     | '/live'
     | '/setup'
     | '/app/account'
+    | '/app/combine'
     | '/app/dashboard'
     | '/app/day'
     | '/app/hr-reports'
@@ -540,6 +552,13 @@ declare module '@tanstack/react-router' {
       path: '/account'
       fullPath: '/app/account'
       preLoaderRoute: typeof AppAccountRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/combine': {
+      id: '/app/combine'
+      path: '/combine'
+      fullPath: '/app/combine'
+      preLoaderRoute: typeof AppCombineRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/dashboard': {
@@ -785,6 +804,7 @@ declare module '@tanstack/react-router' {
 
 interface AppRouteChildren {
   AppAccountRoute: typeof AppAccountRoute
+  AppCombineRoute: typeof AppCombineRoute
   AppDashboardRoute: typeof AppDashboardRoute
   AppDayRoute: typeof AppDayRoute
   AppHrReportsRoute: typeof AppHrReportsRoute
@@ -820,6 +840,7 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppAccountRoute: AppAccountRoute,
+  AppCombineRoute: AppCombineRoute,
   AppDashboardRoute: AppDashboardRoute,
   AppDayRoute: AppDayRoute,
   AppHrReportsRoute: AppHrReportsRoute,

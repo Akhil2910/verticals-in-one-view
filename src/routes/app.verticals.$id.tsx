@@ -1,14 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { ArrowLeft, LayoutDashboard } from "lucide-react";
+import { ArrowLeft, Combine, LayoutDashboard } from "lucide-react";
 import { Panel, PaymentPanel, PendingPanel, LatestProjects, SizePanel, TrendChart } from "@/components/insights";
 import { YearOnYear } from "@/components/analytics";
 import { Headline } from "@/components/headline";
 import { Button } from "@/components/ui/button";
 import { DateRangeFilter } from "@/components/date-range-filter";
 import { PageHeader, ProjectsTable, SectionTitle } from "@/components/projects";
-import { inDateRange, projectsQuery, verticalsQuery } from "@/lib/data";
+import { inDateRange, isTraining, projectsQuery, verticalsQuery } from "@/lib/data";
 
 export const Route = createFileRoute("/app/verticals/$id")({
   head: () => ({ meta: [{ title: "Vertical projects · Program Monitoring Center" }] }),
@@ -19,6 +19,7 @@ export const Route = createFileRoute("/app/verticals/$id")({
 
 function VerticalProjects() {
   const { id } = Route.useParams();
+  const { me } = Route.useRouteContext();
   const { data: projects } = useSuspenseQuery(projectsQuery);
   const { data: verticals } = useSuspenseQuery(verticalsQuery);
   const [range, setRange] = useState({ from: "", to: "" });
@@ -34,6 +35,7 @@ function VerticalProjects() {
         <PageHeader eyebrow="Vertical" title={name} description={`${list.length} project${list.length === 1 ? "" : "s"} in this view.`}>
           <DateRangeFilter from={range.from} to={range.to} onChange={(from, to) => setRange({ from, to })} />
           <Button asChild variant="outline" className="h-10"><Link to="/app/dashboard" search={{ v: id }}><LayoutDashboard className="h-4 w-4" />On dashboard</Link></Button>
+          {me.role === "admin" && isTraining(name) && <Button asChild variant="outline" className="h-10"><Link to="/app/combine" search={{ v: id }}><Combine className="h-4 w-4" />Combine batches</Link></Button>}
         </PageHeader>
       </div>
       <Headline projects={list} verticals={verticals} base={base} />
