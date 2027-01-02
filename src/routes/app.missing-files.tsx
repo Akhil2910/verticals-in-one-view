@@ -67,7 +67,7 @@ function MissingFiles() {
           {!rows.length ? <p className="px-5 py-4 text-sm text-muted-foreground">None.</p> : (
             <div className="overflow-x-auto print:overflow-visible">
               <table className="w-full text-sm">
-                <thead className="text-left text-[11px] uppercase tracking-wide text-muted-foreground"><tr className="border-b">{["Project / Programme", "Started", "Status", "Missing"].map((h) => <th key={h} className="px-4 py-2 font-semibold">{h}</th>)}</tr></thead>
+                <thead className="text-left text-[0.6875rem] uppercase tracking-wide text-muted-foreground"><tr className="border-b">{["Project / Programme", "Started", "Status", "Missing"].map((h) => <th key={h} className="px-4 py-2 font-semibold">{h}</th>)}</tr></thead>
                 <tbody>
                   {rows.map(({ p, ...r }) => (
                     <tr key={p.id} className="row-hover break-inside-avoid border-b last:border-b-0">

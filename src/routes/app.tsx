@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Archive, CalendarClock, ExternalLink, LayoutDashboard, FolderKanban, MonitorPlay, GraduationCap, Layers, List, ListTodo, CalendarCheck, FilePlus2, FileWarning, History, Settings2, Users, FileText, KeyRound, LogOut, Menu, Plus, X } from "lucide-react";
 import { signOut as endSession } from "@/lib/api.functions";
+import { TextSize, useTextSize } from "@/components/text-size";
 import { fetchMe, homeFor, projectsQuery, verticalsQuery } from "@/lib/data";
 import { readsProjects } from "@/lib/types";
 import { verticalStyle } from "@/lib/vertical-style";
@@ -30,7 +31,7 @@ const activeCls = { className: "!bg-white/10 !text-white shadow-[inset_3px_0_0_v
 function NavGroup({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
   return (
     <section aria-label={title}>
-      <h2 className="flex justify-between px-3 pb-1.5 font-sans text-[11px] font-semibold uppercase tracking-[0.12em] text-sidebar-foreground/55">
+      <h2 className="flex justify-between px-3 pb-1.5 font-sans text-[0.6875rem] font-semibold uppercase tracking-[0.12em] text-sidebar-foreground/55">
         {title}{note && <span className="font-normal normal-case tracking-normal">{note}</span>}
       </h2>
       <div className="flex flex-col gap-0.5">{children}</div>
@@ -43,6 +44,7 @@ function AppLayout() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const [textSize, setTextSize] = useTextSize();
 
   async function signOut() {
     await qc.cancelQueries();
@@ -118,12 +120,12 @@ function AppLayout() {
               key={v.id}
               to="/app/verticals/$id"
               params={{ id: v.id }}
-              className="flex items-start gap-3 rounded-lg px-3 py-1.5 text-[13px] leading-snug text-sidebar-foreground/75 transition duration-150 hover:translate-x-0.5 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground active:scale-[0.98]"
+              className="flex items-start gap-3 rounded-lg px-3 py-1.5 text-[0.8125rem] leading-snug text-sidebar-foreground/75 transition duration-150 hover:translate-x-0.5 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground active:scale-[0.98]"
               activeProps={activeCls}
             >
               <span className="mx-1 mt-[5px] h-2 w-2 shrink-0 rounded-full ring-1 ring-white/35" style={{ background: verticalStyle(v, verticals.data).color }} />
               <span className="min-w-0 flex-1">{v.name}</span>
-              <span className={`tabular-nums text-xs leading-[18px] ${countFor(v.id) ? "font-semibold text-sidebar-primary" : "text-sidebar-foreground/40"}`}>{countFor(v.id)}</span>
+              <span className={`tabular-nums text-xs leading-[1.125rem] ${countFor(v.id) ? "font-semibold text-sidebar-primary" : "text-sidebar-foreground/40"}`}>{countFor(v.id)}</span>
             </Link>
           ))}
         </NavGroup>
@@ -142,6 +144,8 @@ function AppLayout() {
             <div className="flex-1 rounded-lg bg-card px-3 py-2"><img src={logo} alt="National Institute of Urban Management" width={433} height={116} className="h-auto w-full" /></div>
             <button className="p-1 lg:hidden" onClick={() => setOpen(false)} aria-label="Close menu"><X className="h-5 w-5" /></button>
           </div>
+          {/* On phones the banner is hidden, so the text size sits in the menu. */}
+          <TextSize size={textSize} onChange={setTextSize} className="mt-3 lg:hidden" />
         </div>
         <div className="flex-1 overflow-y-auto px-3 py-4 [scrollbar-color:rgb(255_255_255/0.2)_transparent] [scrollbar-width:thin]">{nav}</div>
         <div className="border-t border-sidebar-border p-4">
@@ -171,9 +175,12 @@ function AppLayout() {
       <div className="no-print hidden items-center justify-between gap-4 bg-gradient-to-r from-sidebar via-primary to-brand px-8 py-4 text-white lg:flex">
         <div>
           <div className="font-serif text-2xl font-bold leading-tight tracking-tight">Program Monitoring Center</div>
-          <div className="mt-0.5 text-[11px] uppercase tracking-[0.2em] text-white/70">National Institute of Urban Management</div>
+          <div className="mt-0.5 text-[0.6875rem] uppercase tracking-[0.2em] text-white/70">National Institute of Urban Management</div>
         </div>
-        <div className="text-right text-xs text-white/70">{new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</div>
+        <div className="flex items-center gap-5">
+          <div className="text-right text-xs text-white/70">{new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</div>
+          <TextSize size={textSize} onChange={setTextSize} />
+        </div>
       </div>
 
       {/* A thin moving line at the top while the next page loads. */}

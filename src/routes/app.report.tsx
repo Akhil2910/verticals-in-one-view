@@ -21,7 +21,7 @@ export const Route = createFileRoute("/app/report")({
 
 const CIRCULAR = "Roc. No.1078023/NIUM/2026/IT";
 const sel = "h-9 rounded-md border border-input bg-card px-2 text-sm shadow-sm";
-const th = "border-b-2 border-foreground/70 px-1 py-1.5 text-left text-[10px] font-semibold uppercase tracking-wide";
+const th = "border-b-2 border-foreground/70 px-1 py-1.5 text-left text-[0.625rem] font-semibold uppercase tracking-wide";
 const td = "border-b px-1 py-1.5 align-top";
 // Eight columns have to fit the 182mm between the sheet's margins; on a phone the table scrolls instead.
 const tableWrap = "overflow-x-auto print:overflow-visible";
@@ -63,7 +63,7 @@ function Report() {
       </div>
 
       {/* The document itself: a sheet on screen, plain A4 pages on paper */}
-      <div className="mx-auto max-w-[210mm] bg-white px-[14mm] py-[12mm] text-[13px] text-foreground shadow-md ring-1 ring-border print:max-w-none print:p-0 print:shadow-none print:ring-0">
+      <div className="mx-auto max-w-[210mm] bg-white px-[14mm] py-[12mm] text-[0.8125rem] text-foreground shadow-md ring-1 ring-border print:max-w-none print:p-0 print:shadow-none print:ring-0">
         <header className="flex items-start justify-between gap-6 border-b-2 border-primary pb-4">
           <img src="/nium-logo.png" alt="National Institute of Urban Management" width={433} height={116} className="h-auto w-52" />
           <div className="text-right">
@@ -155,7 +155,7 @@ function Report() {
                     <td className={`${td} text-muted-foreground`}>{i + 1}</td>
                     <td className={td}>
                       <div className="font-medium">{p.name}</div>
-                      {p.project_head && <div className="text-[11px] text-muted-foreground">{p.project_head}</div>}
+                      {p.project_head && <div className="text-[0.6875rem] text-muted-foreground">{p.project_head}</div>}
                     </td>
                     <td className={`${td} [overflow-wrap:anywhere] min-w-[5.75rem]`}>{p.client_name ?? "—"}</td>
                     {!vert && <td className={td}>{vName(p.vertical_id)}</td>}
@@ -190,7 +190,7 @@ function Report() {
           </Section>
         )}
 
-        <footer className="mt-8 flex justify-between border-t pt-2 text-[11px] text-muted-foreground">
+        <footer className="mt-8 flex justify-between border-t pt-2 text-[0.6875rem] text-muted-foreground">
           <span>National Institute of Urban Management · Program Monitoring Center</span>
           <span>Generated {generated.toLocaleDateString("en-IN")}</span>
         </footer>
@@ -225,9 +225,9 @@ function Meta({ k, v }: { k: string; v: string }) {
 function Figure({ k, v, sub }: { k: string; v: string; sub?: string }) {
   return (
     <div className="bg-white p-3">
-      <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{k}</div>
+      <div className="text-[0.6875rem] uppercase tracking-wide text-muted-foreground">{k}</div>
       <div className="mt-1 font-serif text-lg font-semibold tabular-nums text-primary">{v}</div>
-      {sub && <div className="mt-0.5 text-[11px] text-muted-foreground">{sub}</div>}
+      {sub && <div className="mt-0.5 text-[0.6875rem] text-muted-foreground">{sub}</div>}
     </div>
   );
 }

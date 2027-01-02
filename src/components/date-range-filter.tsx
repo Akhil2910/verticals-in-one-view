@@ -4,7 +4,7 @@ import { CalendarRange, X } from "lucide-react";
 export function DateRangeFilter({ from, to, onChange }: { from: string; to: string; onChange: (from: string, to: string) => void }) {
   const cls = "h-8 rounded-md border-0 bg-transparent px-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring";
   return (
-    <div className="no-print flex items-center gap-1 rounded-lg border bg-card px-2 py-1 shadow-sm" title="Shows projects running during the selected period">
+    <div className="no-print flex max-w-full flex-wrap items-center gap-1 rounded-lg border bg-card px-2 py-1 shadow-sm" title="Shows projects running during the selected period">
       <CalendarRange className="h-4 w-4 text-muted-foreground" />
       <label className="sr-only" htmlFor="range-from">From</label>
       <input id="range-from" type="date" className={cls} value={from} max={to || undefined} onChange={(e) => onChange(e.target.value, to)} />

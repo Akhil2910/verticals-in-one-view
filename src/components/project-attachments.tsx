@@ -165,7 +165,7 @@ function FileMeta({ f, canEdit, onChange, onView, compact }: { f: ProjectFile; c
         ) : (
           <div className={`font-medium ${compact ? "line-clamp-2 text-xs" : "truncate text-sm"}`} title={f.title}>{onView && !compact ? <button type="button" onClick={onView} className="max-w-full truncate text-left hover:text-brand hover:underline">{f.title}</button> : f.title}</div>
         )}
-        <div className="truncate text-[11px] text-muted-foreground">
+        <div className="truncate text-[0.6875rem] text-muted-foreground">
           {compact ? `${fmtDate(f.created_at)}` : details(f)}
         </div>
       </div>

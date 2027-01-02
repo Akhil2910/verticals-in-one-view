@@ -50,7 +50,7 @@ function Verticals() {
 
       <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
         <table className="w-full text-sm">
-          <thead className="border-b bg-muted/30 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+          <thead className="border-b bg-muted/30 text-left text-[0.6875rem] uppercase tracking-wide text-muted-foreground">
             <tr>
               <th className="px-4 py-2.5 font-semibold">Vertical</th>
               <th className="px-4 py-2.5 font-semibold">Vertical head</th>

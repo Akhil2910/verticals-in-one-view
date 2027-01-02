@@ -301,7 +301,7 @@ function VendorList({ vendors, onChange }: { vendors: PartnerVendor[]; onChange:
   return (
     <div className="space-y-2">
       {vendors.length > 0 && (
-        <div className="hidden grid-cols-[minmax(0,1.2fr)_minmax(0,1.5fr)_10rem_2rem] gap-2 px-1 text-[11px] font-medium text-muted-foreground sm:grid">
+        <div className="hidden grid-cols-[minmax(0,1.2fr)_minmax(0,1.5fr)_10rem_2rem] gap-2 px-1 text-[0.6875rem] font-medium text-muted-foreground sm:grid">
           <span>Vendor name *</span><span>Scope of work</span><span>Work order value (₹)</span><span />
         </div>
       )}
@@ -330,7 +330,7 @@ function ManHoursList({ rows, onChange }: { rows: ManHours[]; onChange: (v: ManH
   return (
     <div className="space-y-2">
       {rows.length > 0 && (
-        <div className="hidden grid-cols-[minmax(0,1fr)_8rem_10rem_2rem] gap-2 px-1 text-[11px] font-medium text-muted-foreground sm:grid">
+        <div className="hidden grid-cols-[minmax(0,1fr)_8rem_10rem_2rem] gap-2 px-1 text-[0.6875rem] font-medium text-muted-foreground sm:grid">
           <span>Role *</span><span>Hours *</span><span>Cost (₹)</span><span />
         </div>
       )}
@@ -363,7 +363,7 @@ function ExpenseList({ rows, onChange }: { rows: OtherExpense[]; onChange: (v: O
   return (
     <div className="space-y-2">
       {rows.length > 0 && (
-        <div className="hidden grid-cols-[minmax(0,1fr)_10rem_2rem] gap-2 px-1 text-[11px] font-medium text-muted-foreground sm:grid">
+        <div className="hidden grid-cols-[minmax(0,1fr)_10rem_2rem] gap-2 px-1 text-[0.6875rem] font-medium text-muted-foreground sm:grid">
           <span>Expense *</span><span>Cost (₹) *</span><span />
         </div>
       )}

@@ -164,11 +164,11 @@ function Sheets({ sheets }: { sheets: Sheet[] }) {
       {cut && <p className="shrink-0 border-b bg-accent px-4 py-2 text-xs">Only the first {Math.min(rows.length, MAX_ROWS).toLocaleString("en-IN")} rows and {cols.length} columns are shown. Download the file for all of it.</p>}
       {rows.length === 0 ? <Note>This sheet is empty.</Note> : (
         <div key={at} className="min-h-0 flex-1 overflow-auto">
-          <table className="border-separate border-spacing-0 text-[13px]">
+          <table className="border-separate border-spacing-0 text-[0.8125rem]">
             <tbody>
               {shown.map((r, i) => (
                 <tr key={i} className="hover:bg-accent">
-                  <th scope="row" className="sticky left-0 border-b border-r bg-muted px-2 py-1 text-right text-[11px] font-normal text-muted-foreground">{i + 1}</th>
+                  <th scope="row" className="sticky left-0 border-b border-r bg-muted px-2 py-1 text-right text-[0.6875rem] font-normal text-muted-foreground">{i + 1}</th>
                   {cols.map((c) => <td key={c} className="min-w-16 max-w-80 whitespace-pre-wrap break-words border-b border-r px-2 py-1 align-top">{r[c] ?? ""}</td>)}
                 </tr>
               ))}

@@ -112,7 +112,7 @@ function Row({ r, canEdit, onDelete, onView, compact }: { r: LibraryRecord; canE
     <div className={`flex min-w-0 flex-1 gap-x-2 py-2 ${compact ? "flex-col px-2.5" : "flex-wrap items-center"}`}>
       <div className={compact ? "min-w-0" : "min-w-0 flex-1 basis-40"}>
         <div className={`font-medium ${compact ? "line-clamp-2 text-xs" : "truncate text-sm"}`} title={r.title}>{onView && !compact ? <button type="button" onClick={onView} className="max-w-full truncate text-left hover:text-brand hover:underline">{r.title}</button> : r.title}</div>
-        <div className="truncate text-[11px] text-muted-foreground">
+        <div className="truncate text-[0.6875rem] text-muted-foreground">
           {compact ? fmtDate(r.record_date ?? r.created_at) : details(r)}
         </div>
       </div>
